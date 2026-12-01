@@ -1,0 +1,18 @@
+[Unit]
+Description=ChistoDom CRM (web, gunicorn)
+After=network.target
+
+[Service]
+User=chistodom
+Group=chistodom
+WorkingDirectory=/opt/chistodom
+EnvironmentFile=/opt/chistodom/.env
+ExecStart=/opt/chistodom/.venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8000 --access-logfile - wsgi:app
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

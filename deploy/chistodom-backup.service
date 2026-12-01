@@ -1,0 +1,10 @@
+[Unit]
+Description=ChistoDom CRM daily backup (database + photos, keep 14 days)
+
+[Service]
+Type=oneshot
+User=chistodom
+Group=chistodom
+WorkingDirectory=/opt/chistodom
+EnvironmentFile=/opt/chistodom/.env
+ExecStart=/opt/chistodom/.venv/bin/python scripts/backup.py --keep-days 14

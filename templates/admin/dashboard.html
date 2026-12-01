@@ -11,7 +11,7 @@
 
 <form method="get" class="filters card dash-filter">
   <div class="seg-links">
-    {% for p in ('month', 'last_month', '30d', 'year') %}
+    {% for p in ('30d', 'month', 'last_month', 'year') %}
       <a href="{{ url_for('dashboard.index', p=p) }}" class="{{ 'active' if preset == p }}">{{ t('dash.p_' + p) }}</a>
     {% endfor %}
   </div>
@@ -62,7 +62,7 @@
       {% for s in d.by_source %}
         <tr>
           <td>{{ t('source.' + s.source) }}</td>
-          <td class="bar-cell"><div class="hbar" style="width: {{ s.leads / max_src * 100 }}%" data-tip="{{ t('source.' + s.source) }}: {{ s.leads }}"></div></td>
+          <td class="bar-cell"><div class="hbar{{ ' zero' if not s.leads }}" style="width: {{ s.leads / max_src * 100 }}%" data-tip="{{ t('source.' + s.source) }}: {{ s.leads }}"></div></td>
           <td class="num">{{ s.leads }}</td>
           <td class="num">{{ s.paid }}</td>
           <td class="num">{{ pct(s.conversion) }}</td>
@@ -121,7 +121,7 @@
         {% set n = d.status_counts.get(s, 0) %}
         <tr>
           <td><span class="badge st-{{ s }}">{{ t('status.' + s) }}</span></td>
-          <td class="bar-cell"><div class="hbar" style="width: {{ (n / d.created * 100) if d.created else 0 }}%" data-tip="{{ t('status.' + s) }}: {{ n }}"></div></td>
+          <td class="bar-cell"><div class="hbar{{ ' zero' if not n }}" style="width: {{ (n / d.created * 100) if d.created else 0 }}%" data-tip="{{ t('status.' + s) }}: {{ n }}"></div></td>
           <td class="num">{{ n }}</td>
         </tr>
       {% endfor %}

@@ -91,8 +91,9 @@ img { max-width: 100%; }
 .section-title { margin: 1.5rem 0 .75rem; }
 .stack { display: flex; flex-direction: column; gap: 1rem; }
 .stack > * { margin: 0; }
-.grid-2 { display: grid; gap: 1rem; align-items: start; }
-@media (min-width: 900px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+.grid-2 { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stack > *, .grid-2 > * { min-width: 0; }
 .row-2, .row-3 { display: grid; gap: .75rem; }
 @media (min-width: 520px) { .row-2 { grid-template-columns: 1fr 1fr; } .row-3 { grid-template-columns: repeat(3, 1fr); } }
 .narrow { max-width: 720px; }
@@ -114,6 +115,7 @@ input[type=time], input[type=search], select, textarea {
   color: var(--text); background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; padding: .55rem .65rem; min-height: 42px;
 }
 textarea { resize: vertical; }
+::placeholder { color: #a3abba; opacity: 1; }
 input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
@@ -198,11 +200,14 @@ body.auth { display: flex; align-items: center; justify-content: center; }
 /* ---------- Канбан ---------- */
 .board-hint { margin: -.5rem 0 .75rem; }
 .board {
-  display: grid; grid-auto-flow: column; grid-auto-columns: 86vw; gap: .75rem;
+  display: grid; grid-auto-flow: column; grid-auto-columns: calc(100% - 2.75rem); gap: .75rem;
   overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .75rem; margin: 0 -.75rem; padding-left: .75rem; padding-right: .75rem;
 }
 @media (min-width: 700px) { .board { grid-auto-columns: 300px; margin: 0; padding-left: 0; padding-right: 0; } }
 @media (min-width: 1500px) { .board { grid-auto-columns: minmax(230px, 1fr); } }
+.board > .col { min-width: 0; }
+/* позиционирование нужно, чтобы скрытые подписи (.sr-only) не вылезали из прокручиваемой доски */
+.board, .kcard { position: relative; }
 .col { scroll-snap-align: start; background: #eaedf2; border-radius: var(--radius); display: flex; flex-direction: column; min-height: 60vh; max-height: calc(100vh - 210px); }
 .col-head { display: flex; justify-content: space-between; align-items: center; padding: .65rem .75rem; font-weight: 600; font-size: .9rem; }
 .col-head::before { content: ""; width: 10px; height: 10px; border-radius: 50%; margin-right: .5rem; flex: none; }
@@ -363,7 +368,7 @@ tr.imp-invalid td, tr.imp-exists td, tr.imp-dup td { color: var(--muted); }
   display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line-strong);
   background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 100% 50%;
 }
-.vbar-slot { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 2px; cursor: default; }
+.vbar-slot { flex: 1; max-width: 44px; height: 100%; display: flex; align-items: flex-end; min-width: 2px; cursor: default; }
 .vbar { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; min-height: 0; }
 .vbar-slot:hover .vbar, .vbar-slot:focus .vbar { background: #183d99; }
 .vbars-x { display: flex; justify-content: space-between; padding-left: 3.5rem; margin-top: .25rem; }
@@ -372,6 +377,7 @@ table.hbars th { font-size: .75rem; color: var(--muted); font-weight: 600; text-
 table.hbars th.num { text-align: right; }
 table.hbars .bar-cell { width: 40%; }
 .hbar { height: 10px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; }
+.hbar.zero { display: none; }
 .hbar.muted-bar { background: #8a94a6; }
 .chart-tip { position: fixed; z-index: 50; pointer-events: none; background: #182033; color: #fff; padding: .35rem .55rem; border-radius: 6px; font-size: .8rem; white-space: nowrap; transform: translate(-50%, -120%); }
 

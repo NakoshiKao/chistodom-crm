@@ -85,6 +85,10 @@
     }, function () { el.classList.remove("busy"); });
   }
 
+  dialog.addEventListener("close", function () {
+    board.querySelectorAll("select[data-move]").forEach(function (sel) { sel.value = ""; });
+  });
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var data = {};

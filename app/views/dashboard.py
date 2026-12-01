@@ -24,14 +24,14 @@ def _period():
         first_this = today.replace(day=1)
         d_to = first_this - timedelta(days=1)
         return d_to.replace(day=1), d_to, preset
-    if preset == "30d":
-        return today - timedelta(days=29), today, preset
+    if preset == "month":
+        return today.replace(day=1), today, preset
     if preset == "year":
         return date(today.year, 1, 1), today, preset
     d_from, d_to = parse_date(request.args.get("from")), parse_date(request.args.get("to"))
     if d_from and d_to and d_from <= d_to and (d_to - d_from).days <= 3660:
         return d_from, d_to, "custom"
-    return today.replace(day=1), today, "month"
+    return today - timedelta(days=29), today, "30d"        # по умолчанию — последние 30 дней
 
 
 @bp.route("/dashboard")
@@ -41,7 +41,7 @@ def index():
     d_from, d_to, preset = _period()
     data = D.compute(db, d_from, d_to, S.work_hours(db), S.get_int(db, "reminder_min"))
     return render_template("admin/dashboard.html", d=data, preset=preset,
-                                              reminder_min=S.get_int(db, "reminder_min"))
+                           reminder_min=S.get_int(db, "reminder_min"))
 
 
 def _csv_cell(value) -> str:

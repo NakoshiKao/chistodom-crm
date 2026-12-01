@@ -1,0 +1,18 @@
+[Unit]
+Description=ChistoDom CRM worker (Telegram, reminders, daily summaries)
+After=network.target
+
+[Service]
+User=chistodom
+Group=chistodom
+WorkingDirectory=/opt/chistodom
+EnvironmentFile=/opt/chistodom/.env
+ExecStart=/opt/chistodom/.venv/bin/python worker.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
