@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="{{ g.lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{% endblock %} · {{ t('app.name') }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if g.user %}
+  {% set ep = request.endpoint or '' %}
+  {% set role = g.user.role %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('main.index') }}">
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="26" height="26">
+      <span>{{ t('app.name') }}</span>
+    </a>
+    <nav class="mainnav" aria-label="{{ t('nav.label') }}">
+      {% if role in ('admin', 'manager') %}
+        <a href="{{ url_for('leads.board') }}" class="{{ 'active' if ep == 'leads.board' }}">{{ t('nav.board') }}</a>
+        <a href="{{ url_for('leads.table') }}" class="{{ 'active' if ep in ('leads.table', 'leads.detail', 'leads.new') }}">{{ t('nav.leads') }}</a>
+        <a href="{{ url_for('schedule.index') }}" class="{{ 'active' if ep.startswith('schedule.') }}">{{ t('nav.schedule') }}</a>
+        <a href="{{ url_for('clients.index') }}" class="{{ 'active' if ep.startswith('clients.') }}">{{ t('nav.clients') }}</a>
+      {% endif %}
+      {% if role == 'master' %}
+        <a href="{{ url_for('master.my') }}" class="{{ 'active' if ep.startswith('master.') }}">{{ t('nav.my') }}</a>
+      {% endif %}
+      {% if role == 'admin' %}
+        <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if ep.startswith('dashboard.') }}">{{ t('nav.dashboard') }}</a>
+        <a href="{{ url_for('services.index') }}" class="{{ 'active' if ep.startswith('services.') }}">{{ t('nav.services') }}</a>
+        <a href="{{ url_for('users.index') }}" class="{{ 'active' if ep.startswith('users.') }}">{{ t('nav.users') }}</a>
+        <a href="{{ url_for('settings.index') }}" class="{{ 'active' if ep.startswith('settings.') or ep.startswith('importer.') }}">{{ t('nav.settings') }}</a>
+      {% endif %}
+    </nav>
+    <div class="usermenu">
+      {% include "_lang.html" %}
+      <a class="user-link {{ 'active' if ep.startswith('profile.') }}" href="{{ url_for('profile.index') }}" title="{{ t('nav.profile') }}">{{ g.user.name.split(' ')[0] }}</a>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn ghost small" type="submit">{{ t('nav.logout') }}</button>
+      </form>
+    </div>
+  </header>
+{% endif %}
+<main class="page {% block page_class %}{% endblock %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for cat, m in messages %}
+          <div class="flash flash-{{ cat }}" role="status">{{ m.text if m.text else t(m.key, **(m.kw or {})) }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<div id="toast" class="toast" role="alert" hidden></div>
+<script type="application/json" id="i18n">{{ js_texts('js.', 'status.', 'err.')|safe }}</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

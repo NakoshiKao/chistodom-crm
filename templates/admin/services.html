@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.services') }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ t('nav.services') }}</h1></div>
+<p class="muted small">{{ t('services.hint') }}</p>
+
+<div class="stack">
+{% for s in rows %}
+  <form method="post" action="{{ url_for('services.edit', service_id=s.id) }}" class="card service-row {{ 'inactive' if not s.is_active }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field grow">{{ t('field.title') }}<input type="text" name="title" required maxlength="120" value="{{ s.title }}"></label>
+    <label class="field">{{ t('field.price') }} (€)<input type="text" name="price" inputmode="decimal" required value="{{ cents_input(s.price_cents) }}"></label>
+    <label class="field">{{ t('field.unit') }}
+      <select name="unit">{% for u in units %}<option value="{{ u }}" {{ 'selected' if u == s.unit }}>{{ t('unit.' + u) }}</option>{% endfor %}</select>
+    </label>
+    <label class="field">{{ t('field.duration_unit') }}<input type="number" name="duration_min" min="0" max="600" value="{{ s.duration_min }}"></label>
+    <label class="field narrow-num">{{ t('field.sort') }}<input type="number" name="sort" value="{{ s.sort }}"></label>
+    <label class="check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if s.is_active }}> {{ t('field.active') }}</label>
+    <button class="btn">{{ t('common.save') }}</button>
+  </form>
+{% endfor %}
+</div>
+
+<h2 class="section-title">{{ t('services.add') }}</h2>
+<form method="post" class="card service-row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="field grow">{{ t('field.title') }}<input type="text" name="title" required maxlength="120" value="{{ values.title or '' }}"></label>
+  <label class="field">{{ t('field.price') }} (€)<input type="text" name="price" inputmode="decimal" required value="{{ values.price or '' }}"></label>
+  <label class="field">{{ t('field.unit') }}
+    <select name="unit">{% for u in units %}<option value="{{ u }}">{{ t('unit.' + u) }}</option>{% endfor %}</select>
+  </label>
+  <label class="field">{{ t('field.duration_unit') }}<input type="number" name="duration_min" min="0" max="600" value="{{ values.duration_min or 30 }}"></label>
+  <label class="field narrow-num">{{ t('field.sort') }}<input type="number" name="sort" value="{{ values.sort or 0 }}"></label>
+  <input type="hidden" name="is_active" value="1">
+  <button class="btn primary">{{ t('common.add') }}</button>
+</form>
+{% endblock %}

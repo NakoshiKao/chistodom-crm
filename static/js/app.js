@@ -1,0 +1,87 @@
+/* Общие функции: переводы, запросы с CSRF-токеном, всплывающие сообщения, подтверждения. */
+(function () {
+  "use strict";
+  var i18nEl = document.getElementById("i18n");
+  var TEXTS = i18nEl ? JSON.parse(i18nEl.textContent) : {};
+
+  function t(key, vars) {
+    var s = TEXTS[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split("{" + k + "}").join(vars[k]); });
+    return s;
+  }
+
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+
+  function post(url, data) {
+    return fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-CSRFToken": csrfMeta ? csrfMeta.content : ""
+      },
+      body: JSON.stringify(data || {})
+    }).then(function (resp) {
+      if (resp.status === 401 || resp.redirected) { location.reload(); return Promise.reject(); }
+      return resp.json().catch(function () { return { ok: false, message: t("js.network_error") }; })
+        .then(function (body) { body.httpStatus = resp.status; return body; });
+    }, function () { return { ok: false, message: t("js.network_error") }; });
+  }
+
+  var toastTimer;
+  function toast(message, kind) {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = message;
+    el.className = "toast" + (kind === "error" ? " error" : "");
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, kind === "error" ? 7000 : 3500);
+  }
+
+  function formatEur(cents) {
+    return new Intl.NumberFormat(document.documentElement.lang === "ru" ? "ru-RU" : "de-DE",
+      { style: "currency", currency: "EUR" }).format((cents || 0) / 100);
+  }
+
+  function parseNumber(text) {
+    var s = String(text || "").replace(/[\s€]/g, "");
+    if (s.indexOf(",") >= 0 && s.indexOf(".") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+    else s = s.replace(",", ".");
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  // Подтверждение для форм с data-confirm
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (form.dataset && form.dataset.confirm && !window.confirm(form.dataset.confirm)) e.preventDefault();
+  });
+
+  // Поле «своя причина» отказа появляется, если выбрано «Другое»
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (sel.name !== "reason_preset") return;
+    var scope = sel.closest("form, fieldset");
+    var other = scope && scope.querySelector("[data-other]");
+    if (other) {
+      other.hidden = sel.value !== "other";
+      var input = other.querySelector("input");
+      if (input) input.required = sel.value === "other";
+    }
+  });
+
+  // Автоотправка формы выбора даты
+  document.querySelectorAll("[data-autosubmit]").forEach(function (el) {
+    el.addEventListener("change", function () { el.form.submit(); });
+  });
+
+  // Закрытие диалогов кнопкой data-close
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-close]");
+    if (btn) { var dlg = btn.closest("dialog"); if (dlg) dlg.close("cancel"); }
+  });
+
+  window.CRM = { t: t, post: post, toast: toast, formatEur: formatEur, parseNumber: parseNumber };
+})();

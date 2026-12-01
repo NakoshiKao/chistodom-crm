@@ -1,0 +1,10 @@
+<div class="row-2">
+  <label class="field">{{ t('field.name') }} *<input type="text" name="name" required maxlength="120" value="{{ values.name or '' }}"></label>
+  <label class="field">{{ t('field.phone') }} *<input type="tel" name="phone" required value="{{ values.phone or '' }}"></label>
+</div>
+<div class="row-2">
+  <label class="field">{{ t('field.email') }}<input type="email" name="email" maxlength="200" value="{{ values.email or '' }}"></label>
+  <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ values.postal_code or '' }}"></label>
+</div>
+<label class="field">{{ t('field.address') }}<input type="text" name="address" maxlength="300" value="{{ values.address or '' }}" placeholder="{{ t('field.address_ph') }}"></label>
+<label class="field">{{ t('field.notes') }}<textarea name="notes" rows="3" maxlength="4000">{{ values.notes or '' }}</textarea></label>

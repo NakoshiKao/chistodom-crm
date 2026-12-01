@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.profile') }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ g.user.name }}</h1></div>
+<div class="grid-2">
+  <section class="card stack" id="telegram">
+    <h2>Telegram</h2>
+    {% if g.user.telegram_chat_id %}
+      <p>✓ {{ t('profile.tg_linked') }}</p>
+      <form method="post" action="{{ url_for('profile.telegram') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn ghost" name="action" value="unlink">{{ t('profile.tg_unlink') }}</button>
+      </form>
+    {% elif not bot_configured or not bot_username %}
+      <p class="muted">{{ t('profile.tg_not_ready') }}</p>
+    {% elif link_code %}
+      <p>{{ t('profile.tg_step') }}</p>
+      <a class="btn primary block" href="https://t.me/{{ bot_username }}?start={{ link_code }}" target="_blank" rel="noopener">{{ t('profile.tg_open') }}</a>
+      <p class="muted small">{{ t('profile.tg_after') }}</p>
+    {% else %}
+      <p class="small">{{ t('profile.tg_why_' + g.user.role) }}</p>
+      <form method="post" action="{{ url_for('profile.telegram') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn primary">{{ t('profile.tg_connect') }}</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <form method="post" action="{{ url_for('profile.password') }}" class="card stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>{{ t('profile.password') }}</h2>
+    <label class="field">{{ t('profile.current') }}<input type="password" name="current" required autocomplete="current-password"></label>
+    <label class="field">{{ t('profile.new') }}<input type="password" name="new" required minlength="8" autocomplete="new-password"></label>
+    <label class="field">{{ t('profile.repeat') }}<input type="password" name="repeat" required minlength="8" autocomplete="new-password"></label>
+    <div><button class="btn primary">{{ t('common.save') }}</button></div>
+  </form>
+</div>
+{% endblock %}

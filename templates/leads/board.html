@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.board') }}{% endblock %}
+{% block page_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('nav.board') }}</h1>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('leads.new') }}">+ {{ t('leads.new') }}</a>
+  </div>
+</div>
+<p class="muted small board-hint">{{ t('board.hint') }}</p>
+
+<div class="board" id="board">
+{% for st, cards in columns.items() %}
+  <section class="col" data-status="{{ st }}">
+    <header class="col-head st-{{ st }}">
+      <span>{{ t('status.' + st) }}</span>
+      <span class="count" data-count>{{ cards|length }}{% if hidden.get(st) %}+{% endif %}</span>
+    </header>
+    <div class="col-body" data-drop="{{ st }}">
+      {% for c in cards %}
+      <article class="kcard{% if st == 'new' and c.reminder_sent_at %} overdue{% endif %}" draggable="true"
+               data-id="{{ c.id }}" data-status="{{ c.status }}" data-duration="{{ durations.get(c.id, 60) }}"
+               data-total="{{ cents_input(c.total_cents) }}">
+        <div class="kcard-top">
+          <a href="{{ url_for('leads.detail', lead_id=c.id) }}" class="kcard-title">{{ c.client_name }}</a>
+          <span class="muted small">#{{ c.id }}</span>
+        </div>
+        <div class="kcard-line">{{ summary.get(c.id, '—') }}</div>
+        <div class="kcard-meta">
+          <span class="tag">{{ t('source.' + c.source) }}</span>
+          {% if c.postal_code %}<span class="muted">{{ c.postal_code }}</span>{% endif %}
+          {% if c.paid_cents is not none and st in ('done', 'paid') %}
+            <span class="money">{{ eur(c.paid_cents) }}</span>
+          {% elif c.total_cents %}
+            <span class="money">{{ eur(c.total_cents) }}</span>
+          {% endif %}
+        </div>
+        {% if c.scheduled_at and st in ('scheduled', 'done', 'paid') %}
+          <div class="kcard-line when">{{ dt(c.scheduled_at, '%d.%m. %H:%M') }} · {{ c.master_name or '—' }}</div>
+        {% elif st in ('new', 'contacted') %}
+          <div class="kcard-line muted small">{{ dt(c.created_at, '%d.%m. %H:%M') }}{% if st == 'new' and c.reminder_sent_at %} · <b class="danger">{{ t('board.overdue') }}</b>{% endif %}</div>
+        {% elif st == 'rejected' and c.reject_reason %}
+          <div class="kcard-line muted small">{{ reject_label(c.reject_reason) }}</div>
+        {% endif %}
+        {% if st not in ('paid',) %}
+        <label class="kcard-move">
+          <span class="sr-only">{{ t('board.move_to') }}</span>
+          <select data-move>
+            <option value="">{{ t('board.move_to') }}…</option>
+            {% for s2 in columns.keys() if s2 != st %}
+              <option value="{{ s2 }}">{{ t('status.' + s2) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+      </article>
+      {% endfor %}
+      {% if hidden.get(st) %}
+        <a class="more" href="{{ url_for('leads.table', status=st) }}">{{ t('board.more', n=hidden[st]) }}</a>
+      {% endif %}
+    </div>
+  </section>
+{% endfor %}
+</div>
+
+{% include "leads/_move_dialog.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/kanban.js') }}"></script>
+{% endblock %}

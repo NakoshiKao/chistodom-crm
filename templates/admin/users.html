@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.users') }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ t('nav.users') }}</h1></div>
+
+<div class="stack">
+{% for u in rows %}
+  <details class="card user-row {{ 'inactive' if not u.is_active }}">
+    <summary>
+      <b>{{ u.name }}</b>
+      <span class="tag">{{ t('role.' + u.role) }}</span>
+      <span class="muted small">{{ u.email }}</span>
+      {% if u.telegram_chat_id %}<span class="tag ok">Telegram ✓</span>{% else %}<span class="tag muted">{{ t('users.no_telegram') }}</span>{% endif %}
+      {% if not u.is_active %}<span class="tag danger">{{ t('users.inactive') }}</span>{% endif %}
+    </summary>
+    <form method="post" action="{{ url_for('users.edit', user_id=u.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row-2">
+        <label class="field">{{ t('field.name') }}<input type="text" name="name" required maxlength="120" value="{{ u.name }}"></label>
+        <label class="field">{{ t('field.email') }}<input type="email" name="email" required value="{{ u.email }}"></label>
+      </div>
+      <div class="row-3">
+        <label class="field">{{ t('field.role') }}
+          <select name="role">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == u.role }}>{{ t('role.' + r) }}</option>{% endfor %}</select>
+        </label>
+        <label class="field">{{ t('field.lang') }}
+          <select name="lang">{% for l in LANGS %}<option value="{{ l }}" {{ 'selected' if l == u.lang }}>{{ l|upper }}</option>{% endfor %}</select>
+        </label>
+        <label class="field">{{ t('users.new_password') }}<input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="{{ t('users.keep_password') }}"></label>
+      </div>
+      <div class="btn-row">
+        <label class="check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if u.is_active }}> {{ t('field.active') }}</label>
+        {% if u.telegram_chat_id %}<label class="check"><input type="checkbox" name="unlink_telegram" value="1"> {{ t('users.unlink_telegram') }}</label>{% endif %}
+        <button class="btn primary">{{ t('common.save') }}</button>
+      </div>
+    </form>
+  </details>
+{% endfor %}
+</div>
+
+<h2 class="section-title">{{ t('users.add') }}</h2>
+<form method="post" class="card stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row-2">
+    <label class="field">{{ t('field.name') }}<input type="text" name="name" required maxlength="120" value="{{ values.name or '' }}"></label>
+    <label class="field">{{ t('field.email') }}<input type="email" name="email" required value="{{ values.email or '' }}"></label>
+  </div>
+  <div class="row-3">
+    <label class="field">{{ t('field.role') }}
+      <select name="role">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == (values.role or 'master') }}>{{ t('role.' + r) }}</option>{% endfor %}</select>
+    </label>
+    <label class="field">{{ t('field.lang') }}
+      <select name="lang">{% for l in LANGS %}<option value="{{ l }}">{{ l|upper }}</option>{% endfor %}</select>
+    </label>
+    <label class="field">{{ t('field.password') }}<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+  </div>
+  <p class="muted small">{{ t('users.password_hint') }}</p>
+  <div><button class="btn primary">{{ t('common.add') }}</button></div>
+</form>
+{% endblock %}

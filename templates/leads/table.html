@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.leads') }}{% endblock %}
+{% block page_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('nav.leads') }} <span class="muted">({{ total }})</span></h1>
+  <div class="actions"><a class="btn primary" href="{{ url_for('leads.new') }}">+ {{ t('leads.new') }}</a></div>
+</div>
+
+<form method="get" class="filters card">
+  <label class="field grow">{{ t('common.search') }}
+    <input type="search" name="q" value="{{ f.q }}" placeholder="{{ t('leads.search_ph') }}">
+  </label>
+  <label class="field">{{ t('field.status') }}
+    <select name="status"><option value="">{{ t('common.all') }}</option>
+      {% for s in statuses_all %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ t('status.' + s) }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="field">{{ t('field.source') }}
+    <select name="source"><option value="">{{ t('common.all') }}</option>
+      {% for s in sources %}<option value="{{ s }}" {{ 'selected' if f.source == s }}>{{ t('source.' + s) }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="field">{{ t('field.master') }}
+    <select name="master"><option value="">{{ t('common.all') }}</option>
+      <option value="none" {{ 'selected' if f.master == 'none' }}>{{ t('leads.no_master') }}</option>
+      {% for m in masters %}<option value="{{ m.id }}" {{ 'selected' if f.master == m.id|string }}>{{ m.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="field">{{ t('common.from') }}<input type="date" name="from" value="{{ f.from }}"></label>
+  <label class="field">{{ t('common.to') }}<input type="date" name="to" value="{{ f.to }}"></label>
+  <div class="filter-actions">
+    <button class="btn primary">{{ t('common.apply') }}</button>
+    {% if args %}<a class="btn ghost" href="{{ url_for('leads.table') }}">{{ t('common.reset') }}</a>{% endif %}
+  </div>
+</form>
+
+{% if rows %}
+<div class="table-wrap card flush">
+<table class="data">
+  <thead><tr>
+    <th>#</th><th>{{ t('field.created') }}</th><th>{{ t('field.client') }}</th><th>{{ t('field.services') }}</th>
+    <th>{{ t('field.status') }}</th><th>{{ t('field.source') }}</th><th>{{ t('field.master') }}</th>
+    <th>{{ t('field.appointment') }}</th><th class="num">{{ t('field.sum') }}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="rowlink">
+      <td><a href="{{ url_for('leads.detail', lead_id=r.id) }}">{{ r.id }}</a></td>
+      <td class="nowrap">{{ dt(r.created_at, '%d.%m.%y %H:%M') }}</td>
+      <td><a href="{{ url_for('leads.detail', lead_id=r.id) }}"><b>{{ r.client_name }}</b></a><div class="muted small nowrap">{{ phone(r.client_phone) }}</div></td>
+      <td class="small">{{ summary.get(r.id, '—') }}</td>
+      <td><span class="badge st-{{ r.status }}">{{ t('status.' + r.status) }}</span></td>
+      <td>{{ t('source.' + r.source) }}</td>
+      <td>{{ r.master_name or '—' }}</td>
+      <td class="nowrap">{{ dt(r.scheduled_at, '%d.%m. %H:%M') if r.scheduled_at else '—' }}</td>
+      <td class="num nowrap">{{ eur(r.paid_cents if r.status == 'paid' else r.total_cents) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a class="btn ghost" href="{{ url_for('leads.table', page=page-1, **args) }}">←</a>{% endif %}
+  <span>{{ t('common.page', page=page, pages=pages) }}</span>
+  {% if page < pages %}<a class="btn ghost" href="{{ url_for('leads.table', page=page+1, **args) }}">→</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+  <div class="empty-state"><p>{{ t('leads.empty') }}</p></div>
+{% endif %}
+{% endblock %}

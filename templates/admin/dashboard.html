@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.dashboard') }}{% endblock %}
+{% block page_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('nav.dashboard') }}</h1>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('dashboard.export', **{'from': d['from'].isoformat(), 'to': d['to'].isoformat()}) }}">{{ t('dash.export') }}</a>
+  </div>
+</div>
+
+<form method="get" class="filters card dash-filter">
+  <div class="seg-links">
+    {% for p in ('month', 'last_month', '30d', 'year') %}
+      <a href="{{ url_for('dashboard.index', p=p) }}" class="{{ 'active' if preset == p }}">{{ t('dash.p_' + p) }}</a>
+    {% endfor %}
+  </div>
+  <label class="field">{{ t('common.from') }}<input type="date" name="from" value="{{ d['from'].isoformat() }}"></label>
+  <label class="field">{{ t('common.to') }}<input type="date" name="to" value="{{ d['to'].isoformat() }}"></label>
+  <div class="filter-actions"><button class="btn primary">{{ t('common.apply') }}</button></div>
+</form>
+
+{% macro pct(x) %}{{ ('%.0f'|format(x * 100) ~ ' %') if x is not none else '—' }}{% endmacro %}
+<div class="kpis kpis-5">
+  <div class="kpi"><span>{{ t('dash.leads') }}</span><b>{{ d.created }}</b><small>{{ t('dash.waiting', n=d.waiting) }}</small></div>
+  <div class="kpi"><span>{{ t('dash.conversion') }}</span><b>{{ pct(d.conversion) }}</b><small>{{ t('dash.conversion_sub', paid=d.cohort_paid, total=d.created) }}</small></div>
+  <div class="kpi"><span>{{ t('dash.revenue') }}</span><b>{{ eur(d.revenue) }}</b><small>{{ t('dash.paid_orders', n=d.paid_count) }}</small></div>
+  <div class="kpi"><span>{{ t('dash.avg_check') }}</span><b>{{ eur(d.avg_check) if d.avg_check is not none else '—' }}</b></div>
+  <div class="kpi"><span>{{ t('dash.response', min=reminder_min) }}</span><b>{{ pct(d.response_share) }}</b>
+    <small>{% if d.response_median is not none %}{{ t('dash.median', min='%.0f'|format(d.response_median)) }}{% else %}—{% endif %}</small></div>
+</div>
+
+{# ---------- Выручка по дням ---------- #}
+{% set max_day = (d.daily|map(attribute=1)|max) if d.daily else 0 %}
+<section class="card chart-card">
+  <h2>{{ t('dash.daily') }}</h2>
+  {% if max_day > 0 %}
+  <div class="vbars" role="img" aria-label="{{ t('dash.daily') }}">
+    <div class="vbars-axis"><span>{{ eur(max_day) }}</span><span>0</span></div>
+    <div class="vbars-plot">
+      {% for day, cents in d.daily %}
+        <div class="vbar-slot" data-tip="{{ day.strftime('%d.%m.%Y') }} · {{ eur(cents) }}" tabindex="0">
+          <div class="vbar" style="height: {{ (cents / max_day * 100) if cents else 0 }}%"></div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="vbars-x muted small"><span>{{ d['from'].strftime('%d.%m.') }}</span><span>{{ d['to'].strftime('%d.%m.') }}</span></div>
+  {% else %}
+    <p class="muted">{{ t('dash.no_revenue') }}</p>
+  {% endif %}
+</section>
+
+<div class="grid-2">
+  {# ---------- Источники ---------- #}
+  <section class="card">
+    <h2>{{ t('dash.sources') }}</h2>
+    {% set max_src = (d.by_source|map(attribute='leads')|max) or 1 %}
+    <table class="hbars">
+      <thead><tr><th>{{ t('field.source') }}</th><th></th><th class="num">{{ t('dash.leads') }}</th><th class="num">{{ t('dash.paid') }}</th><th class="num">{{ t('dash.conversion') }}</th></tr></thead>
+      <tbody>
+      {% for s in d.by_source %}
+        <tr>
+          <td>{{ t('source.' + s.source) }}</td>
+          <td class="bar-cell"><div class="hbar" style="width: {{ s.leads / max_src * 100 }}%" data-tip="{{ t('source.' + s.source) }}: {{ s.leads }}"></div></td>
+          <td class="num">{{ s.leads }}</td>
+          <td class="num">{{ s.paid }}</td>
+          <td class="num">{{ pct(s.conversion) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {# ---------- Выручка по мастерам ---------- #}
+  <section class="card">
+    <h2>{{ t('dash.masters') }}</h2>
+    {% if d.by_master %}
+    {% set max_m = (d.by_master|map(attribute='revenue')|max) or 1 %}
+    <table class="hbars">
+      <thead><tr><th>{{ t('field.master') }}</th><th></th><th class="num">{{ t('dash.jobs') }}</th><th class="num">{{ t('dash.revenue') }}</th></tr></thead>
+      <tbody>
+      {% for m in d.by_master %}
+        <tr>
+          <td>{{ m.name }}</td>
+          <td class="bar-cell"><div class="hbar" style="width: {{ m.revenue / max_m * 100 }}%" data-tip="{{ m.name }}: {{ eur(m.revenue) }}"></div></td>
+          <td class="num">{{ m.jobs }}</td>
+          <td class="num nowrap">{{ eur(m.revenue) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">{{ t('dash.no_revenue') }}</p>{% endif %}
+  </section>
+
+  {# ---------- Причины отказов ---------- #}
+  <section class="card">
+    <h2>{{ t('dash.rejects') }} <span class="muted">({{ d.rejected }})</span></h2>
+    {% if d.rejects %}
+    {% set max_r = d.rejects[0][1] %}
+    <table class="hbars">
+      <tbody>
+      {% for reason, n in d.rejects %}
+        <tr>
+          <td>{{ reject_label(reason) }}</td>
+          <td class="bar-cell"><div class="hbar muted-bar" style="width: {{ n / max_r * 100 }}%" data-tip="{{ reject_label(reason) }}: {{ n }}"></div></td>
+          <td class="num">{{ n }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">{{ t('dash.no_rejects') }}</p>{% endif %}
+  </section>
+
+  {# ---------- Где сейчас заявки периода ---------- #}
+  <section class="card">
+    <h2>{{ t('dash.funnel') }}</h2>
+    <table class="hbars">
+      <tbody>
+      {% for s in ('new', 'contacted', 'scheduled', 'done', 'paid', 'rejected') %}
+        {% set n = d.status_counts.get(s, 0) %}
+        <tr>
+          <td><span class="badge st-{{ s }}">{{ t('status.' + s) }}</span></td>
+          <td class="bar-cell"><div class="hbar" style="width: {{ (n / d.created * 100) if d.created else 0 }}%" data-tip="{{ t('status.' + s) }}: {{ n }}"></div></td>
+          <td class="num">{{ n }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted small">{{ t('dash.funnel_hint') }}</p>
+  </section>
+</div>
+<div id="chart-tip" class="chart-tip" hidden></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

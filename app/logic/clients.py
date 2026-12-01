@@ -1,0 +1,74 @@
+"""Клиенты: сохранение и обезличивание по запросу (DSGVO, право на удаление)."""
+import json
+
+from app.db import transaction
+from app.domain import phones
+from app.logic.photos import delete_photos
+from app.timeutil import now_db
+
+
+class ClientError(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def clean_fields(data: dict) -> dict:
+    name = (data.get("name") or "").strip()[:120]
+    if not name:
+        raise ClientError("name_required")
+    phone = phones.normalize(data.get("phone"))
+    if not phone:
+        raise ClientError("bad_phone")
+    email = (data.get("email") or "").strip()[:200] or None
+    if email and ("@" not in email or " " in email):
+        raise ClientError("bad_email")
+    return {
+        "name": name,
+        "name_search": name.casefold(),
+        "phone": phone,
+        "email": email,
+        "address": (data.get("address") or "").strip()[:300] or None,
+        "postal_code": (data.get("postal_code") or "").strip()[:60] or None,
+        "notes": (data.get("notes") or "").strip()[:4000] or None,
+    }
+
+
+def save_client(conn, data: dict, client_id: int | None = None) -> int:
+    fields = clean_fields(data)
+    other = conn.execute("SELECT id FROM clients WHERE phone = ? AND id != ?",
+                         (fields["phone"], client_id or 0)).fetchone()
+    if other:
+        raise ClientError("phone_taken")
+    if client_id:
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        conn.execute(f"UPDATE clients SET {cols} WHERE id = ? AND anonymized_at IS NULL",
+                     (*fields.values(), client_id))
+        return client_id
+    cur = conn.execute(
+        f"INSERT INTO clients({', '.join(fields)}, created_at) VALUES ({', '.join('?' * len(fields))}, ?)",
+        (*fields.values(), now_db()))
+    return cur.lastrowid
+
+
+def anonymize(conn, client_id: int, upload_dir) -> None:
+    """Стираем всё, что указывает на человека. Суммы и статусы заявок остаются для отчётов."""
+    with transaction(conn, immediate=True):
+        client = conn.execute("SELECT id FROM clients WHERE id = ?", (client_id,)).fetchone()
+        if client is None:
+            raise ClientError("not_found")
+        photos = []
+        for row in conn.execute("SELECT photos FROM leads WHERE client_id = ?", (client_id,)):
+            photos.extend(json.loads(row["photos"] or "[]"))
+        name = f"— #{client_id}"
+        conn.execute(
+            "UPDATE clients SET name = ?, name_search = '', phone = NULL, email = NULL, address = NULL, "
+            "postal_code = NULL, notes = NULL, anonymized_at = ? WHERE id = ?", (name, now_db(), client_id))
+        conn.execute(
+            "UPDATE leads SET address = NULL, postal_code = NULL, comment = NULL, master_comment = NULL, "
+            "photos = '[]', updated_at = ? WHERE client_id = ?", (now_db(), client_id))
+        conn.execute(
+            "UPDATE status_history SET comment = NULL WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?) "
+            "AND to_status != 'rejected'", (client_id,))
+    # Отправленные сообщения Telegram worker сам стирает из outbox через 7 дней.
+    delete_photos(upload_dir, photos)

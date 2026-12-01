@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t('client.new') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('clients.index') }}">← {{ t('nav.clients') }}</a>
+    <h1>{{ t('client.new') }}</h1>
+  </div>
+</div>
+<form method="post" class="card stack narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% include "clients/_fields.html" %}
+  <div class="btn-row"><button class="btn primary">{{ t('common.save') }}</button></div>
+</form>
+{% endblock %}

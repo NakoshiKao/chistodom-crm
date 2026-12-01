@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ t('leads.new') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('leads.board') }}">← {{ t('nav.board') }}</a>
+    <h1>{{ t('leads.new') }}</h1>
+  </div>
+</div>
+<form method="post" class="card stack narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if client %}<input type="hidden" name="client_id" value="{{ client.id }}">{% endif %}
+  <div class="row-2">
+    <label class="field">{{ t('field.phone') }} *
+      <input type="tel" name="phone" required value="{{ values.phone or '' }}" autocomplete="off" data-lookup="{{ url_for('leads.client_lookup') }}" placeholder="0176 1234567">
+    </label>
+    <label class="field">{{ t('field.name') }} *
+      <input type="text" name="name" required maxlength="120" value="{{ values.name or '' }}">
+    </label>
+  </div>
+  <div class="flash flash-info" id="lookup-hint" hidden></div>
+  <div class="row-2">
+    <label class="field">{{ t('field.source') }}
+      <select name="source">
+        {% for s in sources %}<option value="{{ s }}" {{ 'selected' if (values.source or 'phone') == s }}>{{ t('source.' + s) }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">{{ t('field.email') }}
+      <input type="email" name="email" maxlength="200" value="{{ values.email or '' }}">
+    </label>
+  </div>
+  <label class="field">{{ t('field.address') }}
+    <input type="text" name="address" maxlength="300" value="{{ values.address or '' }}" placeholder="{{ t('field.address_ph') }}">
+  </label>
+  <div class="row-2">
+    <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ values.postal_code or '' }}"></label>
+    <label class="field">{{ t('field.preferred_date') }}<input type="date" name="preferred_date" value="{{ values.preferred_date or '' }}"></label>
+  </div>
+  <fieldset class="field">
+    <legend>{{ t('field.services') }}</legend>
+    <div class="checks">
+      {% for s in services %}
+        <label class="check"><input type="checkbox" name="services" value="{{ s.id }}" {{ 'checked' if s.id|string in checked }}> {{ s.title }} <span class="muted small">{{ eur(s.price_cents) }} / {{ t('unit.' + s.unit) }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="muted small">{{ t('leads.services_hint') }}</p>
+  </fieldset>
+  <label class="field">{{ t('field.comment') }}
+    <textarea name="comment" rows="3" maxlength="4000">{{ values.comment or '' }}</textarea>
+  </label>
+  <div class="btn-row">
+    <button class="btn primary">{{ t('leads.create') }}</button>
+    <a class="btn ghost" href="{{ url_for('leads.board') }}">{{ t('common.cancel') }}</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/lead.js') }}"></script>
+{% endblock %}

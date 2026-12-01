@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}#{{ lead.id }}{% endblock %}
+{% block content %}
+{% set end = start + timedelta(minutes=lead.duration_min or 0) %}
+<a class="back" href="{{ url_for('master.my') }}">← {{ t('nav.my') }}</a>
+<article class="card job">
+  <div class="job-head">
+    <span class="job-time">{{ start.strftime('%d.%m.') }} {{ start.strftime('%H:%M') }}–{{ end.strftime('%H:%M') }}</span>
+    <span class="badge st-{{ lead.status }}">{{ t('status.' + lead.status) }}</span>
+  </div>
+  <div class="job-addr">{{ lead.address or '—' }}{% if lead.postal_code %}, {{ lead.postal_code }}{% endif %}</div>
+  <div class="job-client">{{ lead.client_name }} · <a href="tel:{{ lead.client_phone }}">{{ phone(lead.client_phone) }}</a></div>
+  <div class="job-actions">
+    {% if maps_url %}<a class="btn" href="{{ maps_url }}" target="_blank" rel="noopener">{{ t('master.route') }}</a>{% endif %}
+    {% if lead.client_phone %}<a class="btn" href="tel:{{ lead.client_phone }}">{{ t('master.call') }}</a>{% endif %}
+  </div>
+</article>
+
+<section class="card">
+  <h2>{{ t('lead.services') }}</h2>
+  <ul class="list compact">
+    {% for l in lines %}<li>{{ l.title }} <b>× {{ qty(l.quantity) }} {{ t('unit.' + l.unit) }}</b></li>{% endfor %}
+  </ul>
+  <p>{{ t('lead.total') }}: <b>{{ eur(lead.total_cents) }}</b>{% if lead.discount_pct %} <span class="muted small">({{ t('field.discount') }} {{ lead.discount_pct }} %)</span>{% endif %}</p>
+  {% if lead.comment %}<p class="pre small">{{ lead.comment }}</p>{% endif %}
+</section>
+
+{% if photos %}
+<section class="card">
+  <h2>{{ t('lead.photos') }}</h2>
+  <div class="photos">
+    {% for p in photos %}<a href="{{ url_for('main.photo', lead_id=lead.id, n=loop.index0) }}" target="_blank" rel="noopener"><img src="{{ url_for('main.photo', lead_id=lead.id, n=loop.index0) }}" alt="{{ t('lead.photo') }} {{ loop.index }}" loading="lazy"></a>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card" id="done">
+  <h2>{{ t('lead.result') }}</h2>
+  {% if lead.status == 'scheduled' %}
+  <form method="post" action="{{ url_for('master.done', lead_id=lead.id) }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">{{ t('field.amount') }}
+      <input type="text" name="amount" inputmode="decimal" required value="{{ cents_input(lead.total_cents) }}" class="big-input">
+    </label>
+    <div class="field">{{ t('field.method') }}
+      <div class="seg big">
+        {% for m in methods %}
+          <label><input type="radio" name="method" value="{{ m }}" required{% if loop.first %} checked{% endif %}><span>{{ t('method.' + m) }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <label class="field">{{ t('field.master_comment') }}
+      <textarea name="master_comment" rows="3" maxlength="2000" placeholder="{{ t('master.comment_ph') }}"></textarea>
+    </label>
+    <button class="btn primary block big">{{ t('master.done_submit') }}</button>
+  </form>
+  {% else %}
+    <p><b>{{ eur(lead.paid_cents) }}</b> · {{ t('method.' + lead.paid_method) if lead.paid_method else '' }}</p>
+    {% if lead.master_comment %}<p class="pre small">{{ lead.master_comment }}</p>{% endif %}
+    <p class="muted small">{{ t('master.waiting_confirm') if lead.status == 'done' else t('status.paid') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

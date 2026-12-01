@@ -1,0 +1,67 @@
+{% extends "public/base.html" %}
+{% block title %}{{ t('form.title') }}{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('public.form') }}" enctype="multipart/form-data" class="card stack public-form" novalidate data-max-photos="{{ max_photos }}">
+  <h1>{{ t('form.title') }}</h1>
+  <p class="muted">{{ t('form.intro') }}</p>
+
+  {% if errors %}
+    <div class="flash flash-error" role="alert">
+      <ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <input type="hidden" name="token" value="{{ token }}">
+  <input type="hidden" name="lang" value="{{ lang }}">
+  {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
+  <div class="hp" aria-hidden="true">
+    <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+  </div>
+
+  <div class="row-2">
+    <label class="field">{{ t('form.name') }} *
+      <input type="text" name="name" required maxlength="120" autocomplete="name" value="{{ values.name or '' }}">
+    </label>
+    <label class="field">{{ t('form.phone') }} *
+      <input type="tel" name="phone" required autocomplete="tel" value="{{ values.phone or '' }}" placeholder="0176 1234567">
+    </label>
+  </div>
+  <div class="row-2">
+    <label class="field">{{ t('form.district') }} *
+      <input type="text" name="postal_code" required maxlength="60" autocomplete="postal-code" value="{{ values.postal_code or '' }}" placeholder="28195 / Schwachhausen">
+    </label>
+    <label class="field">{{ t('form.date') }}
+      <input type="date" name="preferred_date" min="{{ min_date }}" value="{{ values.preferred_date or '' }}">
+    </label>
+  </div>
+
+  <fieldset class="field">
+    <legend>{{ t('form.what') }} *</legend>
+    <div class="checks tiles">
+      {% for s in services %}
+        <label class="check tile"><input type="checkbox" name="services" value="{{ s.id }}" {{ 'checked' if s.id|string in checked }}>
+          <span>{{ s.title }}<small>{{ t('form.from_price') }} {{ eur(s.price_cents) }} / {{ t('unit.' + s.unit) }}</small></span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <label class="field">{{ t('form.comment') }}
+    <textarea name="comment" rows="3" maxlength="2000" placeholder="{{ t('form.comment_ph') }}">{{ values.comment or '' }}</textarea>
+  </label>
+
+  <label class="field">{{ t('form.photos', n=max_photos) }}
+    <input type="file" name="photos" accept="image/*,.heic,.heif" multiple data-photos>
+    <span class="muted small">{{ t('form.photos_hint', n=max_photos) }}</span>
+  </label>
+  <div class="photo-preview" data-preview></div>
+  <div class="flash flash-error" data-photo-error hidden></div>
+
+  <label class="check consent">
+    <input type="checkbox" name="consent" value="1" required {{ 'checked' if values.consent }}>
+    <span>{{ t('form.consent') }} <a href="{{ url_for('public.privacy', lang=lang, embed=1 if embed else None) }}" target="_blank" rel="noopener">{{ t('form.privacy') }}</a></span>
+  </label>
+
+  <button class="btn primary block big" type="submit">{{ t('form.submit') }}</button>
+  <p class="muted small center">{{ t('form.callback') }}</p>
+</form>
+{% endblock %}

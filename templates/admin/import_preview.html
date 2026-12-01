@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ t('import.preview') }}{% endblock %}
+{% block page_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('importer.index') }}">← {{ t('import.title') }}</a>
+    <h1>{{ t('import.preview') }}</h1>
+  </div>
+</div>
+<div class="kpis">
+  {% for s in ('new', 'exists', 'dup', 'invalid') %}
+    <div class="kpi imp-{{ s }}"><span>{{ t('import.state.' + s) }}</span><b>{{ result.counts[s] }}</b></div>
+  {% endfor %}
+</div>
+<form method="post" class="btn-row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn primary" {{ 'disabled' if not result.counts.new }}>{{ t('import.apply', n=result.counts.new) }}</button>
+  <a class="btn ghost" href="{{ url_for('importer.index') }}">{{ t('common.cancel') }}</a>
+</form>
+<div class="table-wrap card flush">
+<table class="data">
+  <thead><tr><th>{{ t('import.line') }}</th><th>{{ t('import.result') }}</th><th>{{ t('field.name') }}</th><th>{{ t('import.phone_raw') }}</th><th>{{ t('field.phone') }}</th><th>{{ t('field.email') }}</th><th>{{ t('field.address') }}</th><th>{{ t('field.postal_code') }}</th></tr></thead>
+  <tbody>
+  {% for r in result.rows %}
+    <tr class="imp-{{ r.state }}">
+      <td>{{ r.line }}</td>
+      <td><span class="tag imp-{{ r.state }}">{{ t('import.state.' + r.state) }}</span></td>
+      <td>{{ r.name or '—' }}</td>
+      <td class="muted">{{ r.phone_raw }}</td>
+      <td class="nowrap">{{ phone(r.phone) if r.phone else '—' }}</td>
+      <td>{{ r.email }}</td>
+      <td>{{ r.address }}</td>
+      <td>{{ r.postal_code }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

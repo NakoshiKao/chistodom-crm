@@ -1,0 +1,300 @@
+"""Заявки: канбан, таблица с фильтрами, карточка, создание, смена статуса."""
+import json
+from datetime import timedelta
+
+from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+
+from app.auth import STAFF, flash_t, require, safe_next
+from app.db import get_db
+from app.domain import phones, statuses
+from app.domain.schedule import default_duration
+from app.logic import leads as L
+from app.logic.leads import LeadError
+from app.timeutil import local, now_utc, parse_date, range_utc, to_db, today_local
+from app.views.common import fail, form_data, int_arg, tr, wants_json
+
+bp = Blueprint("leads", __name__)
+
+BOARD_COLUMNS = statuses.FLOW + [statuses.REJECTED]
+BOARD_CLOSED_LIMIT = 50
+
+
+def _masters(db):
+    return db.execute("SELECT id, name FROM users WHERE role = 'master' AND is_active = 1 ORDER BY name").fetchall()
+
+
+def _services(db):
+    return db.execute("SELECT * FROM services WHERE is_active = 1 ORDER BY sort, title").fetchall()
+
+
+def _durations(db, ids) -> dict:
+    if not ids:
+        return {}
+    out = {}
+    rows = db.execute(
+        f"SELECT ls.lead_id, ls.quantity, s.duration_min FROM lead_services ls JOIN services s ON s.id = ls.service_id "
+        f"WHERE ls.lead_id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    per: dict[int, list] = {}
+    for r in rows:
+        per.setdefault(r["lead_id"], []).append((r["quantity"], r["duration_min"]))
+    for lead_id in ids:
+        out[lead_id] = default_duration(per.get(lead_id, []), minimum=60)
+    return out
+
+
+@bp.route("/leads/board")
+@require(*STAFF)
+def board():
+    db = get_db()
+    since = to_db(now_utc() - timedelta(days=30))
+    rows = db.execute(
+        "SELECT l.id, l.status, l.source, l.created_at, l.scheduled_at, l.duration_min, l.total_cents, "
+        "l.paid_cents, l.postal_code, l.reminder_sent_at, l.reject_reason, l.paid_at, l.rejected_at, "
+        "c.name AS client_name, c.phone AS client_phone, u.name AS master_name "
+        "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id "
+        "WHERE l.status IN ('new', 'contacted', 'scheduled', 'done') "
+        "OR (l.status = 'paid' AND l.paid_at >= ?) OR (l.status = 'rejected' AND l.rejected_at >= ?)",
+        (since, since)).fetchall()
+    columns = {s: [] for s in BOARD_COLUMNS}
+    for r in rows:
+        columns[r["status"]].append(r)
+    columns["new"].sort(key=lambda r: r["created_at"])
+    columns["contacted"].sort(key=lambda r: r["created_at"])
+    columns["scheduled"].sort(key=lambda r: r["scheduled_at"] or "")
+    columns["done"].sort(key=lambda r: r["scheduled_at"] or "")
+    columns["paid"].sort(key=lambda r: r["paid_at"] or "", reverse=True)
+    columns["rejected"].sort(key=lambda r: r["rejected_at"] or "", reverse=True)
+    hidden = {s: max(0, len(columns[s]) - BOARD_CLOSED_LIMIT) for s in ("paid", "rejected")}
+    for s in ("paid", "rejected"):
+        columns[s] = columns[s][:BOARD_CLOSED_LIMIT]
+    ids = [r["id"] for r in rows]
+    return render_template(
+        "leads/board.html", columns=columns, hidden=hidden, summary=L.services_summary(db, ids),
+        durations=_durations(db, [r["id"] for r in rows if r["status"] in ("new", "contacted")]),
+        masters=_masters(db), today=today_local(), reject_presets=L.REJECT_PRESETS, methods=L.METHODS,
+        now=now_utc())
+
+
+@bp.route("/leads")
+@require(*STAFF)
+def table():
+    db = get_db()
+    f = {
+        "status": request.args.get("status", ""),
+        "source": request.args.get("source", ""),
+        "master": request.args.get("master", ""),
+        "from": request.args.get("from", ""),
+        "to": request.args.get("to", ""),
+        "q": request.args.get("q", "").strip(),
+    }
+    where, params = [], []
+    if f["status"] in statuses.ALL:
+        where.append("l.status = ?")
+        params.append(f["status"])
+    if f["source"] in L.SOURCES:
+        where.append("l.source = ?")
+        params.append(f["source"])
+    if f["master"] == "none":
+        where.append("l.master_id IS NULL")
+    elif f["master"].isdigit():
+        where.append("l.master_id = ?")
+        params.append(int(f["master"]))
+    d_from, d_to = parse_date(f["from"]), parse_date(f["to"])
+    if d_from:
+        where.append("l.created_at >= ?")
+        params.append(range_utc(d_from, d_from)[0])
+    if d_to:
+        where.append("l.created_at < ?")
+        params.append(range_utc(d_to, d_to)[1])
+    if f["q"]:
+        cond = ["c.name_search LIKE ?"]
+        params_q = [f"%{f['q'].casefold()}%"]
+        digits = phones.search_digits(f["q"])
+        if len(digits) >= 3:
+            cond.append("c.phone LIKE ?")
+            params_q.append(f"%{digits}%")
+        if f["q"].lstrip("#").isdigit():
+            cond.append("l.id = ?")
+            params_q.append(int(f["q"].lstrip("#")))
+        where.append("(" + " OR ".join(cond) + ")")
+        params.extend(params_q)
+    sql_where = ("WHERE " + " AND ".join(where)) if where else ""
+    total = db.execute(f"SELECT COUNT(*) FROM leads l JOIN clients c ON c.id = l.client_id {sql_where}",
+                       params).fetchone()[0]
+    size = 50
+    page = max(1, int_arg("page", 1) or 1)
+    pages = max(1, (total + size - 1) // size)
+    page = min(page, pages)
+    rows = db.execute(
+        f"SELECT l.id, l.status, l.source, l.created_at, l.scheduled_at, l.total_cents, l.paid_cents, "
+        f"l.postal_code, c.name AS client_name, c.phone AS client_phone, u.name AS master_name "
+        f"FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id "
+        f"{sql_where} ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?",
+        (*params, size, (page - 1) * size)).fetchall()
+    args = {k: v for k, v in f.items() if v}
+    return render_template("leads/table.html", rows=rows, f=f, total=total, page=page, pages=pages, args=args,
+                           summary=L.services_summary(db, [r["id"] for r in rows]),
+                           masters=_masters(db), statuses_all=statuses.ALL, sources=L.SOURCES)
+
+
+@bp.route("/leads/new", methods=["GET", "POST"])
+@require(*STAFF)
+def new():
+    db = get_db()
+    values = request.form.to_dict() if request.method == "POST" else {}
+    client = None
+    client_id = request.values.get("client_id", type=int)
+    if client_id:
+        client = db.execute("SELECT * FROM clients WHERE id = ? AND anonymized_at IS NULL", (client_id,)).fetchone()
+        if client and request.method == "GET":
+            values = {"name": client["name"], "phone": phones.pretty(client["phone"]), "email": client["email"] or "",
+                      "address": client["address"] or "", "postal_code": client["postal_code"] or ""}
+    if request.method == "POST":
+        errors = []
+        name = values.get("name", "").strip()
+        phone = phones.normalize(values.get("phone"))
+        if not name:
+            errors.append("err.name_required")
+        if not phone:
+            errors.append("err.bad_phone")
+        source = values.get("source", "phone")
+        if source not in L.SOURCES:
+            errors.append("err.bad_source")
+        pref = values.get("preferred_date") or None
+        if pref and parse_date(pref) is None:
+            errors.append("err.bad_datetime")
+        if not errors:
+            cid, existed = L.find_or_create_client(
+                db, name=name, phone=phone, email=values.get("email", "").strip() or None,
+                address=values.get("address", "").strip() or None,
+                postal_code=values.get("postal_code", "").strip() or None)
+            services = [(sid, 1) for sid in request.form.getlist("services") if sid.isdigit()]
+            lead_id = L.create_lead(
+                db, client_id=cid, source=source, services=services,
+                comment=values.get("comment", "").strip()[:4000] or None,
+                address=values.get("address", "").strip()[:300] or None,
+                postal_code=values.get("postal_code", "").strip()[:60] or None,
+                preferred_date=pref, user_id=g.user["id"])
+            if existed:
+                flash_t("msg.linked_existing_client", "info")
+            flash_t("msg.lead_created")
+            return redirect(url_for("leads.detail", lead_id=lead_id))
+        for e in errors:
+            flash_t(e, "error")
+    return render_template("leads/new.html", values=values, services=_services(db), sources=L.SOURCES,
+                           checked=set(request.form.getlist("services")), client=client)
+
+
+@bp.route("/leads/<int:lead_id>")
+@require(*STAFF)
+def detail(lead_id):
+    db = get_db()
+    lead = L.get_lead(db, lead_id)
+    if lead is None:
+        abort(404)
+    lines = L.lead_lines(db, lead_id)
+    from app.domain import money
+    totals = money.calc_total([(r["quantity"], r["price_cents"]) for r in lines], lead["discount_pct"])
+    sched_local = local(lead["scheduled_at"])
+    before_reject = L.status_before_reject(db, lead_id) if lead["status"] == "rejected" else None
+    return render_template(
+        "leads/detail.html", lead=lead, lines=lines, totals=totals, history=L.history(db, lead_id),
+        services=db.execute("SELECT * FROM services WHERE is_active = 1 ORDER BY sort, title").fetchall(),
+        masters=_masters(db), sources=L.SOURCES, methods=L.METHODS, reject_presets=L.REJECT_PRESETS,
+        photos=json.loads(lead["photos"] or "[]"), sched_local=sched_local,
+        suggested=L.suggested_duration(db, lead_id),
+        next_status=statuses.next_status(lead["status"]), prev_status=statuses.prev_status(lead["status"]),
+        before_reject=before_reject, flow=statuses.FLOW, today=today_local(),
+        client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
+
+
+@bp.route("/leads/<int:lead_id>/status", methods=["POST"])
+@require(*STAFF)
+def change_status(lead_id):
+    data = form_data()
+    target = data.get("to", "")
+    if data.get("reason_preset") and data.get("reason_preset") != "other":
+        data["reason"] = "preset:" + data["reason_preset"] if data["reason_preset"] in L.REJECT_PRESETS else ""
+    try:
+        L.change_status(get_db(), lead_id, target, g.user, data)
+    except LeadError as exc:
+        resp = fail(exc)
+        if resp is not None:
+            return resp
+        return redirect(url_for("leads.detail", lead_id=lead_id))
+    if wants_json():
+        return jsonify({"ok": True, "status": target})
+    flash_t("msg.status_changed", status=tr("status." + target))
+    return redirect(safe_next(request.form.get("back")) or url_for("leads.detail", lead_id=lead_id))
+
+
+@bp.route("/leads/<int:lead_id>/details", methods=["POST"])
+@require(*STAFF)
+def save_details(lead_id):
+    try:
+        L.update_details(get_db(), lead_id, request.form.to_dict())
+        flash_t("msg.saved")
+    except LeadError as exc:
+        fail(exc)
+    return redirect(url_for("leads.detail", lead_id=lead_id))
+
+
+@bp.route("/leads/<int:lead_id>/services", methods=["POST"])
+@require(*STAFF)
+def save_services(lead_id):
+    line_ids = request.form.getlist("line_id")
+    service_ids = request.form.getlist("service_id")
+    quantities = request.form.getlist("quantity")
+    lines = []
+    for line_id, sid, q in zip(line_ids, service_ids, quantities):
+        try:
+            qty = float(q.replace(",", "."))
+        except ValueError:
+            continue
+        if sid.isdigit() and qty > 0:
+            lines.append((int(line_id) if line_id.isdigit() else None, int(sid), qty))
+    try:
+        discount = int(request.form.get("discount_pct") or 0)
+    except ValueError:
+        discount = -1
+    try:
+        L.set_services(get_db(), lead_id, lines, discount)
+        flash_t("msg.saved")
+    except LeadError as exc:
+        fail(exc)
+    return redirect(url_for("leads.detail", lead_id=lead_id) + "#services")
+
+
+@bp.route("/leads/<int:lead_id>/schedule", methods=["POST"])
+@require(*STAFF)
+def save_schedule(lead_id):
+    try:
+        L.reschedule(get_db(), lead_id, g.user, request.form.to_dict())
+        flash_t("msg.scheduled")
+    except LeadError as exc:
+        fail(exc)
+    return redirect(safe_next(request.form.get("back")) or url_for("leads.detail", lead_id=lead_id))
+
+
+@bp.route("/leads/<int:lead_id>/payment", methods=["POST"])
+@require(*STAFF)
+def save_payment(lead_id):
+    try:
+        L.set_payment(get_db(), lead_id, request.form.to_dict())
+        flash_t("msg.saved")
+    except LeadError as exc:
+        fail(exc)
+    return redirect(url_for("leads.detail", lead_id=lead_id))
+
+
+@bp.route("/api/clients/lookup")
+@require(*STAFF)
+def client_lookup():
+    phone = phones.normalize(request.args.get("phone"))
+    if not phone:
+        return jsonify({"found": False})
+    row = get_db().execute("SELECT id, name FROM clients WHERE phone = ?", (phone,)).fetchone()
+    if row is None:
+        return jsonify({"found": False})
+    return jsonify({"found": True, "id": row["id"], "name": row["name"],
+                    "url": url_for("clients.detail", client_id=row["id"])})

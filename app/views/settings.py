@@ -1,0 +1,64 @@
+"""Настройки владельца: рабочие часы, запас на дорогу, Telegram-группа, код формы для сайта."""
+import secrets
+
+from flask import Blueprint, current_app, redirect, render_template, request, url_for
+
+from app import settings_store as S
+from app.auth import flash_t, require
+from app.db import get_db, transaction
+from app.timeutil import now_db, parse_time
+
+bp = Blueprint("settings", __name__)
+
+
+def new_link_code(conn, purpose: str, user_id: int | None = None) -> str:
+    code = secrets.token_urlsafe(12)
+    conn.execute("INSERT INTO tg_link_codes(code, purpose, user_id, created_at) VALUES (?, ?, ?, ?)",
+                 (code, purpose, user_id, now_db()))
+    return code
+
+
+@bp.route("/settings", methods=["GET", "POST"])
+@require("admin")
+def index():
+    db = get_db()
+    if request.method == "POST":
+        days = sorted({int(d) for d in request.form.getlist("work_days") if d in "1234567" and d})
+        start, end = parse_time(request.form.get("work_start")), parse_time(request.form.get("work_end"))
+        try:
+            buffer_min = int(request.form.get("travel_buffer_min") or 0)
+            reminder = int(request.form.get("reminder_min") or 15)
+        except ValueError:
+            buffer_min, reminder = -1, -1
+        if not days or start is None or end is None or start >= end:
+            flash_t("err.bad_work_hours", "error")
+        elif not 0 <= buffer_min <= 240 or not 5 <= reminder <= 240:
+            flash_t("err.bad_number", "error")
+        else:
+            with transaction(db):
+                S.set_(db, "work_days", ",".join(map(str, days)))
+                S.set_(db, "work_start", start.strftime("%H:%M"))
+                S.set_(db, "work_end", end.strftime("%H:%M"))
+                S.set_(db, "travel_buffer_min", buffer_min)
+                S.set_(db, "reminder_min", reminder)
+                if request.form.get("tg_group_lang") in ("de", "ru"):
+                    S.set_(db, "tg_group_lang", request.form["tg_group_lang"])
+            flash_t("msg.saved")
+        return redirect(url_for("settings.index"))
+    base = current_app.config["BASE_URL"]
+    return render_template("admin/settings.html", s=S.all_(db), base_url=base,
+                           bot_configured=bool(current_app.config["TELEGRAM_BOT_TOKEN"]),
+                           group_code=request.args.get("group_code"))
+
+
+@bp.route("/settings/telegram-group", methods=["POST"])
+@require("admin")
+def telegram_group():
+    db = get_db()
+    if request.form.get("action") == "unlink":
+        S.set_(db, "tg_group_chat_id", "")
+        S.set_(db, "tg_group_title", "")
+        flash_t("msg.saved")
+        return redirect(url_for("settings.index"))
+    code = new_link_code(db, "group")
+    return redirect(url_for("settings.index", group_code=code) + "#telegram")

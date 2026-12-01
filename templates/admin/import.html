@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ t('import.title') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('settings.index') }}">← {{ t('nav.settings') }}</a>
+    <h1>{{ t('import.title') }}</h1>
+  </div>
+</div>
+<section class="card stack narrow">
+  <p>{{ t('import.intro') }}</p>
+  <ul class="small">
+    <li>{{ t('import.rule_columns') }}</li>
+    <li>{{ t('import.rule_phone') }}</li>
+    <li>{{ t('import.rule_dups') }}</li>
+  </ul>
+  <p><a href="{{ url_for('importer.sample') }}">{{ t('import.sample') }}</a></p>
+  <form method="post" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">{{ t('import.file') }}<input type="file" name="file" accept=".xlsx" required></label>
+    <div><button class="btn primary">{{ t('import.check') }}</button></div>
+  </form>
+</section>
+{% endblock %}

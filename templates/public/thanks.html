@@ -1,0 +1,10 @@
+{% extends "public/base.html" %}
+{% block title %}{{ t('form.thanks_title') }}{% endblock %}
+{% block content %}
+<div class="card center thanks">
+  <div class="thanks-mark" aria-hidden="true">✓</div>
+  <h1>{{ t('form.thanks_title') }}</h1>
+  <p>{{ t('form.thanks_text') }}</p>
+  <p><a href="{{ url_for('public.form', lang=g.lang, embed=1 if embed else None) }}">{{ t('form.again') }}</a></p>
+</div>
+{% endblock %}

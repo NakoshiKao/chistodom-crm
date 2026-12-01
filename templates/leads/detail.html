@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}#{{ lead.id }} {{ lead.client_name }}{% endblock %}
+{% block content %}
+{% set st = lead.status %}
+{% set editable_schedule = st in ('new', 'contacted', 'scheduled') %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('leads.board') }}">← {{ t('nav.board') }}</a>
+    <h1>#{{ lead.id }} · {{ lead.client_name }} <span class="badge st-{{ st }}">{{ t('status.' + st) }}</span></h1>
+    <div class="muted small">{{ t('source.' + lead.source) }} · {{ t('lead.created_at') }} {{ dt(lead.created_at) }}</div>
+  </div>
+</div>
+
+{# Ступени воронки #}
+<ol class="steps">
+  {% for s in flow %}
+    {% set idx = flow.index(s) %}
+    {% set cur = flow.index(st) if st in flow else -1 %}
+    <li class="{{ 'done' if idx < cur }} {{ 'current' if s == st }}">{{ t('status.' + s) }}</li>
+  {% endfor %}
+  {% if st == 'rejected' %}<li class="current rejected">{{ t('status.rejected') }}</li>{% endif %}
+</ol>
+
+<div class="grid-2">
+<div class="stack">
+
+  {# ---------- Действия по статусу ---------- #}
+  <section class="card">
+    <h2>{{ t('lead.actions') }}</h2>
+    <div class="btn-row">
+      {% if next_status == 'contacted' %}
+        <form method="post" action="{{ url_for('leads.change_status', lead_id=lead.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn primary" name="to" value="contacted">{{ t('lead.mark_contacted') }}</button>
+        </form>
+      {% elif next_status == 'scheduled' %}
+        <a class="btn primary" href="#schedule">{{ t('lead.go_schedule') }}</a>
+      {% elif next_status == 'done' %}
+        <a class="btn primary" href="#payment">{{ t('lead.go_done') }}</a>
+      {% elif next_status == 'paid' %}
+        <form method="post" action="{{ url_for('leads.change_status', lead_id=lead.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn primary" name="to" value="paid">{{ t('lead.confirm_paid') }}{% if lead.paid_cents is not none %} · {{ eur(lead.paid_cents) }}{% endif %}</button>
+        </form>
+      {% endif %}
+
+      {% if g.user.role == 'admin' and prev_status %}
+        <form method="post" action="{{ url_for('leads.change_status', lead_id=lead.id) }}" data-confirm="{{ t('lead.back_confirm', status=t('status.' + prev_status)) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn ghost" name="to" value="{{ prev_status }}">← {{ t('lead.back_to', status=t('status.' + prev_status)) }}</button>
+        </form>
+      {% endif %}
+      {% if g.user.role == 'admin' and st == 'rejected' and before_reject %}
+        <form method="post" action="{{ url_for('leads.change_status', lead_id=lead.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn ghost" name="to" value="{{ before_reject }}">↺ {{ t('lead.restore', status=t('status.' + before_reject)) }}</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if st == 'rejected' %}
+      <p class="reject-box"><b>{{ t('field.reason') }}:</b> {{ reject_label(lead.reject_reason) }}</p>
+    {% elif st != 'paid' %}
+      <details class="reject">
+        <summary>{{ t('lead.reject') }}</summary>
+        <form method="post" action="{{ url_for('leads.change_status', lead_id=lead.id) }}" class="stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="to" value="rejected">
+          <label class="field">{{ t('field.reason') }}
+            <select name="reason_preset" data-reason-preset>
+              <option value="">—</option>
+              {% for r in reject_presets %}<option value="{{ r }}">{{ t('reject.' + r) }}</option>{% endfor %}
+              <option value="other">{{ t('reject.other') }}</option>
+            </select>
+          </label>
+          <label class="field" data-other hidden>{{ t('field.reason_text') }}
+            <input type="text" name="reason" maxlength="500">
+          </label>
+          <button class="btn danger">{{ t('lead.reject_submit') }}</button>
+        </form>
+      </details>
+    {% endif %}
+  </section>
+
+  {# ---------- Услуги и сумма ---------- #}
+  <section class="card" id="services">
+    <h2>{{ t('lead.services') }}</h2>
+    {% set locked = st == 'paid' %}
+    <form method="post" action="{{ url_for('leads.save_services', lead_id=lead.id) }}" id="services-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="table-wrap">
+      <table class="lines">
+        <thead><tr><th>{{ t('field.service') }}</th><th class="num">{{ t('field.quantity') }}</th><th class="num">{{ t('field.price') }}</th><th class="num">{{ t('field.sum') }}</th><th></th></tr></thead>
+        <tbody id="lines">
+          {% for l in lines %}
+          <tr data-price="{{ l.price_cents }}" data-service="{{ l.service_id }}">
+            <td>
+              <input type="hidden" name="line_id" value="{{ l.id }}">
+              <select name="service_id" {{ 'disabled' if locked }}>
+                {% set ns = namespace(found=false) %}
+                {% for s in services %}
+                  {% if s.id == l.service_id %}{% set ns.found = true %}{% endif %}
+                  <option value="{{ s.id }}" data-price="{{ s.price_cents }}" data-unit="{{ t('unit.' + s.unit) }}" {{ 'selected' if s.id == l.service_id }}>{{ s.title }}</option>
+                {% endfor %}
+                {% if not ns.found %}<option value="{{ l.service_id }}" data-price="{{ l.price_cents }}" data-unit="{{ t('unit.' + l.unit) }}" selected>{{ l.title }}</option>{% endif %}
+              </select>
+            </td>
+            <td class="num"><input class="qty" name="quantity" type="text" inputmode="decimal" value="{{ qty(l.quantity) }}" {{ 'disabled' if locked }}> <span class="muted small" data-unit>{{ t('unit.' + l.unit) }}</span></td>
+            <td class="num" data-price-cell>{{ eur(l.price_cents) }}</td>
+            <td class="num" data-sum>{{ eur(line_total(l.quantity, l.price_cents)) }}</td>
+            <td>{% if not locked %}<button type="button" class="icon-btn" data-remove title="{{ t('common.remove') }}">×</button>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% if not locked %}
+        <button type="button" class="btn ghost small" id="add-line">+ {{ t('lead.add_service') }}</button>
+      {% endif %}
+      <div class="totals">
+        <div><span>{{ t('lead.subtotal') }}</span><b data-subtotal>{{ eur(totals.subtotal) }}</b></div>
+        <div><span>{{ t('field.discount') }}
+          <input type="number" name="discount_pct" min="0" max="100" step="1" value="{{ lead.discount_pct }}" class="pct" {{ 'disabled' if locked }}> %</span>
+          <b data-discount>−{{ eur(totals.discount) }}</b></div>
+        <div class="grand"><span>{{ t('lead.total') }}</span><b data-total>{{ eur(totals.total) }}</b></div>
+      </div>
+      {% if not locked %}<button class="btn primary">{{ t('common.save') }}</button>{% endif %}
+    </form>
+    <template id="line-tpl">
+      <tr data-price="" data-service="">
+        <td><input type="hidden" name="line_id" value="">
+          <select name="service_id">
+            {% for s in services %}<option value="{{ s.id }}" data-price="{{ s.price_cents }}" data-unit="{{ t('unit.' + s.unit) }}">{{ s.title }}</option>{% endfor %}
+          </select></td>
+        <td class="num"><input class="qty" name="quantity" type="text" inputmode="decimal" value="1"> <span class="muted small" data-unit></span></td>
+        <td class="num" data-price-cell></td>
+        <td class="num" data-sum></td>
+        <td><button type="button" class="icon-btn" data-remove title="{{ t('common.remove') }}">×</button></td>
+      </tr>
+    </template>
+  </section>
+
+  {# ---------- Выезд ---------- #}
+  <section class="card" id="schedule">
+    <h2>{{ t('lead.schedule') }}</h2>
+    {% if editable_schedule %}
+      <form method="post" action="{{ url_for('leads.save_schedule', lead_id=lead.id) }}" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">{{ t('field.master') }}
+          <select name="master_id" required>
+            <option value="">—</option>
+            {% for m in masters %}<option value="{{ m.id }}" {{ 'selected' if m.id == lead.master_id }}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="row-3">
+          <label class="field">{{ t('field.date') }}<input type="date" name="date" required value="{{ sched_local.date().isoformat() if sched_local else (lead.preferred_date or today.isoformat()) }}"></label>
+          <label class="field">{{ t('field.time') }}<input type="time" name="time" step="900" required value="{{ sched_local.strftime('%H:%M') if sched_local else '09:00' }}"></label>
+          <label class="field">{{ t('field.duration') }}<input type="number" name="duration" min="15" max="720" step="15" required value="{{ lead.duration_min or suggested }}"></label>
+        </div>
+        {% if lead.preferred_date %}<p class="muted small">{{ t('field.preferred_date') }}: {{ lead.preferred_date[8:10] }}.{{ lead.preferred_date[5:7] }}.{{ lead.preferred_date[0:4] }}</p>{% endif %}
+        <button class="btn primary">{{ t('lead.save_schedule') if st == 'scheduled' else t('lead.assign') }}</button>
+      </form>
+    {% elif lead.scheduled_at %}
+      <p><b>{{ dt(lead.scheduled_at) }}</b> · {{ lead.duration_min }} {{ t('unit.min') }} · {{ lead.master_name }}</p>
+    {% else %}
+      <p class="muted">—</p>
+    {% endif %}
+  </section>
+
+  {# ---------- Результат и оплата ---------- #}
+  {% if st in ('scheduled', 'done', 'paid') or lead.paid_cents is not none %}
+  <section class="card" id="payment">
+    <h2>{{ t('lead.result') }}</h2>
+    {% if st == 'paid' %}
+      <p><b>{{ eur(lead.paid_cents) }}</b> · {{ t('method.' + lead.paid_method) if lead.paid_method else '—' }} · {{ t('lead.paid_at') }} {{ dt(lead.paid_at) }}</p>
+      {% if lead.master_comment %}<p class="pre">{{ lead.master_comment }}</p>{% endif %}
+    {% else %}
+      <form method="post" action="{{ url_for('leads.change_status', lead_id=lead.id) if st == 'scheduled' else url_for('leads.save_payment', lead_id=lead.id) }}" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if st == 'scheduled' %}<input type="hidden" name="to" value="done">{% endif %}
+        <div class="row-2">
+          <label class="field">{{ t('field.amount') }}
+            <input type="text" name="amount" inputmode="decimal" required value="{{ cents_input(lead.paid_cents if lead.paid_cents is not none else lead.total_cents) }}">
+          </label>
+          <label class="field">{{ t('field.method') }}
+            <select name="method" required>
+              {% for m in methods %}<option value="{{ m }}" {{ 'selected' if m == lead.paid_method }}>{{ t('method.' + m) }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label class="field">{{ t('field.master_comment') }}
+          <textarea name="master_comment" rows="2" maxlength="2000">{{ lead.master_comment or '' }}</textarea>
+        </label>
+        <button class="btn {{ 'primary' if st == 'scheduled' else '' }}">{{ t('lead.mark_done') if st == 'scheduled' else t('common.save') }}</button>
+      </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<div class="stack">
+  {# ---------- Клиент ---------- #}
+  <section class="card">
+    <h2>{{ t('lead.client') }}</h2>
+    {% if lead.anonymized_at %}
+      <p class="muted">{{ t('client.anonymized') }}</p>
+    {% else %}
+      <p class="client-name"><a href="{{ url_for('clients.detail', client_id=lead.client_id) }}">{{ lead.client_name }}</a></p>
+      <p><a class="phone" href="tel:{{ lead.client_phone }}">{{ phone(lead.client_phone) }}</a></p>
+      {% if lead.client_email %}<p><a href="mailto:{{ lead.client_email }}">{{ lead.client_email }}</a></p>{% endif %}
+      <p class="muted small">{{ t('client.leads_count', n=client_leads) }}</p>
+    {% endif %}
+  </section>
+
+  {# ---------- Детали заявки ---------- #}
+  <section class="card">
+    <h2>{{ t('lead.details') }}</h2>
+    <form method="post" action="{{ url_for('leads.save_details', lead_id=lead.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">{{ t('field.source') }}
+        <select name="source">{% for s in sources %}<option value="{{ s }}" {{ 'selected' if s == lead.source }}>{{ t('source.' + s) }}</option>{% endfor %}</select>
+      </label>
+      <label class="field">{{ t('field.address') }}<input type="text" name="address" maxlength="300" value="{{ lead.address or '' }}" placeholder="{{ t('field.address_ph') }}"></label>
+      <div class="row-2">
+        <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ lead.postal_code or '' }}"></label>
+        <label class="field">{{ t('field.preferred_date') }}<input type="date" name="preferred_date" value="{{ lead.preferred_date or '' }}"></label>
+      </div>
+      <label class="field">{{ t('field.comment') }}<textarea name="comment" rows="3" maxlength="4000">{{ lead.comment or '' }}</textarea></label>
+      <button class="btn">{{ t('common.save') }}</button>
+    </form>
+  </section>
+
+  {% if photos %}
+  <section class="card">
+    <h2>{{ t('lead.photos') }}</h2>
+    <div class="photos">
+      {% for p in photos %}
+        <a href="{{ url_for('main.photo', lead_id=lead.id, n=loop.index0) }}" target="_blank" rel="noopener"><img src="{{ url_for('main.photo', lead_id=lead.id, n=loop.index0) }}" alt="{{ t('lead.photo') }} {{ loop.index }}" loading="lazy"></a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# ---------- История ---------- #}
+  <section class="card">
+    <h2>{{ t('lead.history') }}</h2>
+    <ol class="history">
+      {% for h in history %}
+        <li>
+          <span class="muted small">{{ dt(h.changed_at) }}</span>
+          <span>{% if h.from_status %}{{ t('status.' + h.from_status) }} → {% endif %}<b>{{ t('status.' + h.to_status) }}</b></span>
+          <span class="muted small">{{ h.user_name or t('lead.system') }}</span>
+          {% if h.comment %}<span class="small">{{ reject_label(h.comment) }}</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/lead.js') }}"></script>
+{% endblock %}

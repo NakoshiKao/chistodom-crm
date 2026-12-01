@@ -1,0 +1,9 @@
+<div class="langswitch">
+  {% for code in LANGS %}
+    <form method="post" action="{{ url_for('auth.set_lang', code=code) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path if request.method == 'GET' else '' }}">
+      <button type="submit" class="{{ 'active' if g.lang == code }}" aria-pressed="{{ 'true' if g.lang == code else 'false' }}">{{ code|upper }}</button>
+    </form>
+  {% endfor %}
+</div>

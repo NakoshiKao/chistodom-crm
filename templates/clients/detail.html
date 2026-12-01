@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('clients.index') }}">← {{ t('nav.clients') }}</a>
+    <h1>{{ client.name }}</h1>
+    {% if not client.anonymized_at %}<div class="muted"><a class="phone" href="tel:{{ client.phone }}">{{ phone(client.phone) }}</a></div>{% endif %}
+  </div>
+  {% if not client.anonymized_at %}
+  <div class="actions"><a class="btn primary" href="{{ url_for('leads.new', client_id=client.id) }}">+ {{ t('leads.new') }}</a></div>
+  {% endif %}
+</div>
+
+<div class="kpis">
+  <div class="kpi"><span>{{ t('client.leads') }}</span><b>{{ leads|length }}</b></div>
+  <div class="kpi"><span>{{ t('client.paid_sum') }}</span><b>{{ eur(paid_sum) }}</b></div>
+  <div class="kpi"><span>{{ t('client.open_sum') }}</span><b>{{ eur(open_sum) }}</b></div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>{{ t('client.leads') }}</h2>
+    {% if leads %}
+    <ul class="list">
+      {% for l in leads %}
+        <li>
+          <a href="{{ url_for('leads.detail', lead_id=l.id) }}"><b>#{{ l.id }}</b> · {{ dt(l.created_at, '%d.%m.%Y') }}</a>
+          <span class="badge st-{{ l.status }}">{{ t('status.' + l.status) }}</span>
+          <div class="muted small">{{ summary.get(l.id, '—') }}{% if l.master_name %} · {{ l.master_name }}{% endif %}</div>
+          <div class="small">{{ eur(l.paid_cents if l.status == 'paid' else l.total_cents) }}</div>
+        </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">{{ t('leads.empty') }}</p>{% endif %}
+  </section>
+
+  <div class="stack">
+  {% if client.anonymized_at %}
+    <section class="card"><p class="muted">{{ t('client.anonymized') }} ({{ dt(client.anonymized_at) }})</p></section>
+  {% else %}
+    <section class="card">
+      <h2>{{ t('client.contacts') }}</h2>
+      <form method="post" action="{{ url_for('clients.edit', client_id=client.id) }}" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% include "clients/_fields.html" %}
+        <button class="btn primary">{{ t('common.save') }}</button>
+      </form>
+      <p class="muted small">{{ t('client.since') }} {{ dt(client.created_at, '%d.%m.%Y') }}</p>
+    </section>
+    {% if g.user.role == 'admin' %}
+    <section class="card danger-zone">
+      <h2>{{ t('client.dsgvo_title') }}</h2>
+      <p class="small">{{ t('client.dsgvo_text') }}</p>
+      <form method="post" action="{{ url_for('clients.anonymize', client_id=client.id) }}" data-confirm="{{ t('client.dsgvo_confirm') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="confirm" value="yes">
+        <button class="btn danger">{{ t('client.dsgvo_button') }}</button>
+      </form>
+    </section>
+    {% endif %}
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

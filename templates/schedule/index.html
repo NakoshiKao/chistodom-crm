@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.schedule') }}{% endblock %}
+{% block page_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('nav.schedule') }}</h1>
+  <div class="actions cal-nav">
+    <div class="seg-links">
+      <a href="{{ url_for('schedule.index', view='day', date=day.isoformat()) }}" class="{{ 'active' if view == 'day' }}">{{ t('schedule.day') }}</a>
+      <a href="{{ url_for('schedule.index', view='week', date=day.isoformat()) }}" class="{{ 'active' if view == 'week' }}">{{ t('schedule.week') }}</a>
+    </div>
+    <a class="btn ghost" href="{{ url_for('schedule.index', view=view, date=prev_day.isoformat()) }}" aria-label="{{ t('schedule.prev') }}">←</a>
+    <a class="btn ghost" href="{{ url_for('schedule.index', view=view, date=today.isoformat()) }}">{{ t('schedule.today') }}</a>
+    <a class="btn ghost" href="{{ url_for('schedule.index', view=view, date=next_day.isoformat()) }}" aria-label="{{ t('schedule.next') }}">→</a>
+    <form method="get" class="inline">
+      <input type="hidden" name="view" value="{{ view }}">
+      <input type="date" name="date" value="{{ day.isoformat() }}" data-autosubmit aria-label="{{ t('field.date') }}">
+    </form>
+  </div>
+</div>
+
+{% if view == 'day' %}
+  <h2 class="cal-title">{{ t('weekday.long.' ~ day.isoweekday()) }}, {{ day.strftime('%d.%m.%Y') }}{% if day == today %} · {{ t('schedule.today') }}{% endif %}</h2>
+  {% if not masters %}<div class="empty-state"><p>{{ t('schedule.no_masters') }}</p></div>{% else %}
+  <p class="muted small">{{ t('schedule.click_hint') }}</p>
+  <div class="cal-scroll">
+    <div class="cal" style="--masters: {{ masters|length }}">
+      <div class="cal-head">
+        <div class="cal-corner"></div>
+        {% for m in masters %}<div class="cal-colhead">{{ m.name }}</div>{% endfor %}
+      </div>
+      <div class="cal-body">
+        <div class="cal-times">
+          {% for h in hours %}<div class="cal-hour">{{ '%02d:00'|format(h) }}</div>{% endfor %}
+        </div>
+        {% for m in masters %}
+        <div class="cal-col" data-master="{{ m.id }}" data-lo="{{ lo_h }}" style="height: {{ hours|length * 60 }}px">
+          {% for it in items if it.row.master_id == m.id %}
+            <a class="cal-item st-{{ it.row.status }}" href="{{ url_for('leads.detail', lead_id=it.row.id) }}"
+               style="top: {{ it.top }}px; height: {{ it.height }}px">
+              <b>{{ it.start.strftime('%H:%M') }}–{{ it.end.strftime('%H:%M') }}</b>
+              <span>{{ it.row.client_name }}</span>
+              <span class="muted">{{ it.row.postal_code or '' }}</span>
+            </a>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% else %}
+  <div class="table-wrap card flush">
+  <table class="week">
+    <thead><tr><th></th>{% for m in masters %}<th>{{ m.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for d in days %}
+      <tr class="{{ 'today' if d == today }}">
+        <th class="nowrap"><a href="{{ url_for('schedule.index', view='day', date=d.isoformat()) }}">{{ t('weekday.short.' ~ d.isoweekday()) }} {{ d.strftime('%d.%m.') }}</a></th>
+        {% for m in masters %}
+          <td>
+            {% for it in items if it.row.master_id == m.id and it.day == d %}
+              <a class="week-item st-{{ it.row.status }}" href="{{ url_for('leads.detail', lead_id=it.row.id) }}">
+                <b>{{ it.start.strftime('%H:%M') }}–{{ it.end.strftime('%H:%M') }}</b> {{ it.row.client_name }}
+              </a>
+            {% endfor %}
+          </td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endif %}
+
+<div class="legend small muted">
+  {% for s in ('scheduled', 'done', 'paid') %}<span class="legend-item st-{{ s }}">{{ t('status.' + s) }}</span>{% endfor %}
+</div>
+
+<dialog id="assign-dialog" class="dialog">
+  <form method="post" action="{{ url_for('schedule.assign') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="date" value="{{ day.isoformat() }}">
+    <h2>{{ t('schedule.assign_title') }}</h2>
+    <label class="field">{{ t('schedule.lead') }}
+      <select name="lead_id" required data-lead-select>
+        <option value="">—</option>
+        {% for w in waiting %}
+          <option value="{{ w.id }}" data-duration="{{ durations.get(w.id, 60) }}">#{{ w.id }} · {{ w.client_name }}{% if w.postal_code %} · {{ w.postal_code }}{% endif %}{% if w.preferred_date %} · {{ t('schedule.wish') }} {{ w.preferred_date[8:10] }}.{{ w.preferred_date[5:7] }}.{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">{{ t('field.master') }}
+      <select name="master_id" required>
+        {% for m in masters %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="row-3">
+      <label class="field">{{ t('field.date') }}<input type="date" name="date" value="{{ day.isoformat() }}" required></label>
+      <label class="field">{{ t('field.time') }}<input type="time" name="time" step="900" value="09:00" required></label>
+      <label class="field">{{ t('field.duration') }}<input type="number" name="duration" min="15" max="720" step="15" value="60" required></label>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn ghost" data-close>{{ t('common.cancel') }}</button>
+      <button class="btn primary">{{ t('lead.assign') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/schedule.js') }}"></script>
+{% endblock %}

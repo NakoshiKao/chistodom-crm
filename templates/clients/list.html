@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.clients') }}{% endblock %}
+{% block page_class %}wide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('nav.clients') }} <span class="muted">({{ total }})</span></h1>
+  <div class="actions"><a class="btn primary" href="{{ url_for('clients.new') }}">+ {{ t('client.new') }}</a></div>
+</div>
+<form method="get" class="filters card">
+  <label class="field grow">{{ t('common.search') }}
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ t('client.search_ph') }}" autofocus>
+  </label>
+  <div class="filter-actions"><button class="btn primary">{{ t('common.search') }}</button></div>
+</form>
+{% if rows %}
+<div class="table-wrap card flush">
+<table class="data">
+  <thead><tr><th>{{ t('field.name') }}</th><th>{{ t('field.phone') }}</th><th>{{ t('field.postal_code') }}</th>
+    <th class="num">{{ t('client.leads') }}</th><th class="num">{{ t('client.paid_sum') }}</th><th>{{ t('client.last_lead') }}</th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+    <tr>
+      <td><a href="{{ url_for('clients.detail', client_id=c.id) }}"><b>{{ c.name }}</b></a></td>
+      <td class="nowrap">{{ phone(c.phone) }}</td>
+      <td>{{ c.postal_code or '' }}</td>
+      <td class="num">{{ c.lead_count }}</td>
+      <td class="num nowrap">{{ eur(c.paid_sum) }}</td>
+      <td class="nowrap">{{ dt(c.last_lead, '%d.%m.%Y') if c.last_lead else '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a class="btn ghost" href="{{ url_for('clients.index', page=page-1, q=q or None) }}">←</a>{% endif %}
+  <span>{{ t('common.page', page=page, pages=pages) }}</span>
+  {% if page < pages %}<a class="btn ghost" href="{{ url_for('clients.index', page=page+1, q=q or None) }}">→</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+  <div class="empty-state"><p>{{ t('client.empty') }}</p></div>
+{% endif %}
+{% endblock %}

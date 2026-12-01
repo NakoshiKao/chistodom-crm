@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{ g.lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ t('app.company') }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="public{{ ' embed' if embed }}">
+<main class="public-wrap">
+  {% if not embed %}
+  <header class="public-head">
+    <div class="auth-brand">
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="40" height="40">
+      <div><div class="auth-name">{{ t('app.company') }}</div><div class="muted small">{{ t('form.tagline') }}</div></div>
+    </div>
+    <nav class="langlinks">
+      {% for code in LANGS %}<a href="?lang={{ code }}{{ '&embed=1' if embed }}" class="{{ 'active' if g.lang == code }}">{{ code|upper }}</a>{% endfor %}
+    </nav>
+  </header>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='js/form.js') }}"></script>
+</body>
+</html>

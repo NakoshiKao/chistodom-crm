@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.my') }}{% endblock %}
+{% block content %}
+{% for d in days %}
+  <h2 class="day-title">{{ t('master.today') if loop.first else t('master.tomorrow') }}
+    <span class="muted">{{ t('weekday.short.' ~ d.day.isoweekday()) }}, {{ d.day.strftime('%d.%m.') }}</span></h2>
+  {% if not d.rows %}
+    <p class="muted card">{{ t('master.no_jobs') }}</p>
+  {% endif %}
+  {% for r in d.rows %}
+    {% set start = local(r.scheduled_at) %}
+    {% set end = start + timedelta(minutes=r.duration_min or 0) %}
+    <article class="card job {{ 'job-done' if r.status != 'scheduled' }}">
+      <div class="job-head">
+        <span class="job-time">{{ start.strftime('%H:%M') }}–{{ end.strftime('%H:%M') }}</span>
+        <span class="badge st-{{ r.status }}">{{ t('status.' + r.status) }}</span>
+      </div>
+      <div class="job-addr">{{ r.address or '—' }}{% if r.postal_code %}, {{ r.postal_code }}{% endif %}</div>
+      <div class="job-client">{{ r.client_name }}</div>
+      <div class="muted small">{{ summary.get(r.id, '—') }}</div>
+      {% if r.comment %}<p class="small pre">{{ r.comment }}</p>{% endif %}
+      <div class="job-actions">
+        {% set m = maps_url(r) %}
+        {% if m %}<a class="btn" href="{{ m }}" target="_blank" rel="noopener">{{ t('master.route') }}</a>{% endif %}
+        {% if r.client_phone %}<a class="btn" href="tel:{{ r.client_phone }}">{{ t('master.call') }}</a>{% endif %}
+        <a class="btn {{ 'primary' if r.status == 'scheduled' }}" href="{{ url_for('master.lead', lead_id=r.id) }}">{{ t('master.done_btn') if r.status == 'scheduled' else t('master.open') }}</a>
+      </div>
+    </article>
+  {% endfor %}
+{% endfor %}
+{% endblock %}

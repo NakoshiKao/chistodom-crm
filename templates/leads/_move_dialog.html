@@ -1,0 +1,58 @@
+{# Окно для перехода, которому нужны данные: выезд, оплата или причина отказа #}
+<dialog id="move-dialog" class="dialog">
+  <form method="dialog" id="move-form" class="stack">
+    <h2 id="move-title">{{ t('board.move_title') }}</h2>
+    <p class="muted small" id="move-sub"></p>
+
+    <fieldset data-section="schedule" hidden>
+      <legend>{{ t('lead.schedule') }}</legend>
+      <label class="field">{{ t('field.master') }}
+        <select name="master_id">
+          <option value="">—</option>
+          {% for m in masters %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="row-2">
+        <label class="field">{{ t('field.date') }}<input type="date" name="date" value="{{ today.isoformat() }}"></label>
+        <label class="field">{{ t('field.time') }}<input type="time" name="time" step="900" value="09:00"></label>
+      </div>
+      <label class="field">{{ t('field.duration') }}
+        <input type="number" name="duration" min="15" max="720" step="15" value="60">
+      </label>
+    </fieldset>
+
+    <fieldset data-section="payment" hidden>
+      <legend>{{ t('lead.result') }}</legend>
+      <label class="field">{{ t('field.amount') }}
+        <input type="text" name="amount" inputmode="decimal" placeholder="0,00">
+      </label>
+      <div class="field">{{ t('field.method') }}
+        <div class="seg">
+          {% for m in methods %}
+            <label><input type="radio" name="method" value="{{ m }}"{% if loop.first %} checked{% endif %}><span>{{ t('method.' + m) }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset data-section="reject" hidden>
+      <legend>{{ t('lead.reject') }}</legend>
+      <label class="field">{{ t('field.reason') }}
+        <select name="reason_preset">
+          <option value="">—</option>
+          {% for r in reject_presets %}<option value="{{ r }}">{{ t('reject.' + r) }}</option>{% endfor %}
+          <option value="other">{{ t('reject.other') }}</option>
+        </select>
+      </label>
+      <label class="field" data-other hidden>{{ t('field.reason_text') }}
+        <input type="text" name="reason" maxlength="500">
+      </label>
+    </fieldset>
+
+    <div class="flash flash-error" id="move-error" hidden></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn ghost" value="cancel" data-close>{{ t('common.cancel') }}</button>
+      <button type="submit" class="btn primary" value="ok">{{ t('common.save') }}</button>
+    </div>
+  </form>
+</dialog>
