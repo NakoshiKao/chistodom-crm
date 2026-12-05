@@ -27,7 +27,7 @@ py -3.12 -m venv .venv
 ## Тесты и проверки
 
 ```
-.venv\Scripts\python -m pytest            # 115+ тестов, ~5 с
+.venv\Scripts\python -m pytest            # 114 тестов, ~5 с
 .venv\Scripts\python scripts\perf_check.py # скорость страниц (ТЗ: < 1 с при 10 000 заявок)
 .\scripts\run_local.ps1 -Bulk 10000 -NoServer   # добавить 10 000 старых заявок для проверки скорости
 ```
@@ -65,14 +65,17 @@ py -3.12 -m venv .venv
 
 ## Развёртывание на сервере (Ubuntu 24.04)
 
-1. Купить VPS, направить A-запись домена на его IP.
-2. Скопировать код на сервер и выполнить: `sudo bash deploy/install.sh crm.example.de`.
+1. Купить VPS. Направить A-запись домена на его IP или взять бесплатный адрес `crm.<IP-через-дефисы>.sslip.io`
+   (например `crm.1-2-3-4.sslip.io`, работает без регистрации, HTTPS тоже).
+2. На сервере: `git clone <репозиторий> /root/chistodom-src && cd /root/chistodom-src && bash deploy/install.sh <домен>`.
    Скрипт ставит пакеты, создаёт пользователя `chistodom`, venv и `.env` со случайным `SECRET_KEY`,
    настраивает nginx и сервисы `chistodom-web`, `chistodom-worker` и `chistodom-backup.timer`
    (бэкап каждую ночь в 3:30, хранится 14 дней) и получает сертификат Let's Encrypt.
 3. Вписать токен бота в `/opt/chistodom/.env` и выполнить `sudo systemctl restart chistodom-web chistodom-worker`.
 4. Создать владельца: `sudo -u chistodom bash -c 'cd /opt/chistodom && set -a && . ./.env && .venv/bin/flask --app wsgi create-admin'`.
 5. В CRM: Einstellungen → «Gruppe verbinden», дальше по подсказке. Вставить код формы на сайт.
+
+**Обновление:** `cd /root/chistodom-src && git pull && bash deploy/update.sh` — бэкап, миграции, перезапуск, проверка.
 
 **Перенос данных:** `python scripts/restore.py архив.tar.gz --data-dir /var/lib/chistodom`. Сервисы на это время остановить.
 

@@ -6,8 +6,13 @@ APP=/opt/chistodom
 DATA=/var/lib/chistodom
 
 apt-get update
-apt-get install -y python3.12 python3.12-venv nginx certbot python3-certbot-nginx sqlite3 tzdata
+apt-get install -y python3.12 python3.12-venv nginx certbot python3-certbot-nginx sqlite3 tzdata rsync ufw
 timedatectl set-timezone Europe/Berlin
+
+# Брандмауэр: наружу открыты только SSH и веб
+ufw allow OpenSSH
+ufw allow 'Nginx Full'
+ufw --force enable
 
 id chistodom >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin chistodom
 mkdir -p "$APP" "$DATA"
@@ -35,6 +40,9 @@ sed "s/crm.example.de/$DOMAIN/g" "$APP/deploy/nginx.conf" > /etc/nginx/sites-ava
 ln -sf /etc/nginx/sites-available/chistodom /etc/nginx/sites-enabled/chistodom
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
+
+# Миграции — один раз до запуска сервисов (иначе их одновременно начнут все процессы gunicorn)
+sudo -u chistodom bash -c "cd $APP && set -a && . ./.env && .venv/bin/python -c 'from app import create_app; create_app()'"
 
 cp "$APP"/deploy/chistodom-{web,worker,backup}.service "$APP"/deploy/chistodom-backup.timer /etc/systemd/system/
 systemctl daemon-reload
