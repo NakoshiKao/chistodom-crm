@@ -126,3 +126,13 @@ def test_link_group(app, db):
         upd = {"message": {"text": f"/link@ChistoBot {code}", "chat": {"id": -100777, "type": "supergroup", "title": "Manager"}}}
         assert jobs.handle_update(db, upd) == "group"
         assert setting(db, "tg_group_chat_id") == "-100777" and setting(db, "tg_group_title") == "Manager"
+
+
+def test_button_url_ok():
+    from app.telegram import button_url_ok
+    assert button_url_ok("http://127.0.0.1:5000/leads/1")
+    assert button_url_ok("http://192.168.1.20:5000/leads/1")
+    assert button_url_ok("https://crm.example.de/leads/1")
+    assert not button_url_ok("http://localhost:5000/leads/1")
+    assert not button_url_ok("http://crm-pc:5000/leads/1")
+    assert not button_url_ok("http://printer.local/x")

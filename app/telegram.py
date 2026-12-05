@@ -23,21 +23,24 @@ def call(token: str, method: str, payload: dict | None = None, timeout: float = 
     return data["result"]
 
 
-def is_public_url(url: str) -> bool:
-    """Telegram не принимает кнопки со ссылками на localhost и внутренние адреса."""
-    host = urlparse(url).hostname or ""
-    if host in ("localhost", "") or host.endswith(".local"):
+def button_url_ok(url: str) -> bool:
+    """Telegram принимает в кнопке IP-адрес (в том числе 127.0.0.1) и обычный домен,
+    но отклоняет `localhost` и имена без точки («Wrong HTTP URL»). Проверено 05.12.2026."""
+    parts = urlparse(url)
+    host = parts.hostname or ""
+    if parts.scheme not in ("http", "https") or not host:
         return False
     try:
-        return not ipaddress.ip_address(host).is_private and not ipaddress.ip_address(host).is_loopback
-    except ValueError:
+        ipaddress.ip_address(host)
         return True
+    except ValueError:
+        return "." in host and not host.endswith((".local", ".localhost"))
 
 
 def send_message(token: str, chat_id, text: str, button_text: str | None = None, button_url: str | None = None):
     payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
     if button_url:
-        if is_public_url(button_url):
+        if button_url_ok(button_url):
             payload["reply_markup"] = {"inline_keyboard": [[{"text": button_text or "CRM", "url": button_url}]]}
         else:
             payload["text"] = f"{text}\n\n{escape(button_text or '')}: {escape(button_url)}"
