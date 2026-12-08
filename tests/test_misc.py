@@ -187,3 +187,9 @@ def test_pwa_files_public(app):
 def test_pages_link_manifest(manager):
     page = manager.get("/board").get_data(as_text=True)
     assert 'rel="manifest"' in page and "apple-touch-icon" in page
+
+
+def test_hsts_only_over_https(app):
+    c = app.test_client()
+    assert "Strict-Transport-Security" not in c.get("/login").headers
+    assert "max-age" in c.get("/login", base_url="https://crm.example.test").headers["Strict-Transport-Security"]

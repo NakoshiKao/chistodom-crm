@@ -23,6 +23,8 @@ def create_app(overrides: dict | None = None) -> Flask:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # APScheduler пишет строку на каждый запуск задачи (раз в 5 с) — в журнале нужны только сбои
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)
     csrf.init_app(app)
     db.init_app(app)
 
@@ -53,6 +55,8 @@ def _security_headers(resp):
     embeddable = getattr(g, "embeddable", False)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.is_secure:      # за nginx с HTTPS (BEHIND_PROXY=1): браузер больше не пробует http
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     frame = "*" if embeddable else "'none'"
     resp.headers.setdefault(
         "Content-Security-Policy",
