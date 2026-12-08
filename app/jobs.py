@@ -138,8 +138,19 @@ def handle_update(conn, update: dict) -> str | None:
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
     arg = arg.strip()
-    lang = "de"
+    lang = "ru" if ((msg.get("from") or {}).get("language_code") or "").startswith("ru") else "de"
     with transaction(conn):
+        if command == "/my" and chat.get("type") == "private":
+            user = conn.execute("SELECT id, role, lang FROM users WHERE telegram_chat_id = ? AND is_active = 1",
+                                (str(chat["id"]),)).fetchone()
+            if user is None:
+                notify.enqueue(conn, f"chat:{chat['id']}", translate("tg.hello", lang))
+                return None
+            if user["role"] != "master":
+                notify.enqueue(conn, f"chat:{chat['id']}", translate("tg.my_not_master", user["lang"]))
+                return None
+            notify.to_user(conn, user["id"], messages.master_jobs(conn, user["id"], today_local(), user["lang"]))
+            return "my"
         if command == "/start" and chat.get("type") == "private":
             if not arg:
                 notify.enqueue(conn, f"chat:{chat['id']}", translate("tg.hello", lang))
@@ -186,6 +197,22 @@ def poll_updates(conn, token: str, timeout: int = 25) -> int:
             log.exception("update %s failed", upd.get("update_id"))
         S.set_(conn, "tg_update_offset", int(upd["update_id"]) + 1)
     return len(updates)
+
+
+def set_bot_commands(conn, token: str) -> bool:
+    """Меню команд в личном чате с ботом (кнопка «Меню» в Telegram). Описание — на языке приложения Telegram."""
+    try:
+        for code in (None, "de", "ru"):
+            payload = {"commands": [{"command": "my", "description": translate("tg.cmd_my", code or "de")}],
+                       "scope": {"type": "all_private_chats"}}
+            if code:
+                payload["language_code"] = code
+            call(token, "setMyCommands", payload)
+        call(token, "setChatMenuButton", {"menu_button": {"type": "commands"}})
+    except TelegramError as exc:
+        log.error("setMyCommands failed: %s", exc)
+        return False
+    return True
 
 
 def remember_bot_username(conn, token: str) -> str | None:

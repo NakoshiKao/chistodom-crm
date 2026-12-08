@@ -208,6 +208,7 @@
   "users.keep_password": "leer lassen = unverändert",
   "users.unlink_telegram": "Telegram trennen",
   "users.password_hint": "Mindestens 8 Zeichen. Das Passwort persönlich übergeben; der Benutzer kann es im Profil ändern.",
+  "users.no_delete": "Benutzer werden nicht gelöscht, sondern deaktiviert: Benutzer öffnen, Haken bei „Aktiv“ entfernen, speichern. Deaktivierte Benutzer können sich nicht anmelden und stehen nicht mehr als Techniker zur Auswahl; ihre Anfragen und Umsätze bleiben erhalten.",
 
   "settings.work_hours": "Arbeitszeit",
   "settings.work_hours_hint": "Die 15-Minuten-Erinnerung und die Antwortzeit zählen nur während der Arbeitszeit.",
@@ -426,5 +427,10 @@
   "tg.hello": "Hallo! Dieser Bot sendet Benachrichtigungen der ChistoDom CRM. Zum Verbinden in der CRM unter „Profil“ auf „Telegram verbinden“ tippen.",
   "tg.bad_code": "Der Code ist ungültig oder abgelaufen. Bitte in der CRM einen neuen Link erzeugen.",
   "tg.linked_user": "Verbunden: {name}. Ab jetzt kommen hier Ihre Benachrichtigungen.",
-  "tg.linked_group": "Gruppe verbunden. Neue Anfragen und Erinnerungen kommen ab jetzt hierher."
+  "tg.linked_group": "Gruppe verbunden. Neue Anfragen und Erinnerungen kommen ab jetzt hierher.",
+  "tg.cmd_my": "Meine Einsätze heute und morgen",
+  "tg.my_today": "Heute ({day})",
+  "tg.my_tomorrow": "Morgen ({day})",
+  "tg.my_not_master": "Der Befehl /my zeigt die Einsätze von Technikern. Anfragen und Kalender finden Sie in der CRM.",
+  "tg.more_in_crm": "weitere in der CRM"
 }

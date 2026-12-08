@@ -49,6 +49,7 @@ def main():
 
     if token:
         run(jobs.remember_bot_username, token)()
+        run(jobs.set_bot_commands, token)()
         threading.Thread(target=_poll_forever, args=(app, db_path, token), daemon=True).start()
     else:
         log.warning("TELEGRAM_BOT_TOKEN is empty: messages go to %s", log_dir / "telegram.log")

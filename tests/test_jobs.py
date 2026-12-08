@@ -136,3 +136,66 @@ def test_button_url_ok():
     assert not button_url_ok("http://localhost:5000/leads/1")
     assert not button_url_ok("http://crm-pc:5000/leads/1")
     assert not button_url_ok("http://printer.local/x")
+
+
+def _my(chat_id, lang="de"):
+    return {"message": {"text": "/my", "chat": {"id": chat_id, "type": "private"},
+                        "from": {"id": chat_id, "language_code": lang}}}
+
+
+def test_my_command_lists_today_and_tomorrow(app, db, manager, monkeypatch):
+    db.execute("UPDATE users SET telegram_chat_id = '111' WHERE id = ?", (app.ids["master1"],))
+    today_lead = make_lead(app, db)
+    tomorrow_lead = make_lead(app, db, phone="+4917611111111", name="Otto Morgen")
+    other_master = make_lead(app, db, phone="+4917622222222", name="Fremd")
+    schedule(manager, app, today_lead, master="master1", date="2026-12-10", time="09:30")
+    schedule(manager, app, tomorrow_lead, master="master1", date="2026-12-11", time="14:00")
+    schedule(manager, app, other_master, master="master2", date="2026-12-10", time="09:30")
+    db.execute("DELETE FROM outbox")
+    monkeypatch.setattr(jobs, "today_local", lambda: date(2026, 12, 10))
+    with app.app_context():
+        assert jobs.handle_update(db, _my(111)) == "my"
+    row = db.execute("SELECT target, text, button_url FROM outbox").fetchone()
+    assert row["target"] == f"user:{app.ids['master1']}"
+    text = row["text"]
+    assert text.index(f"#{today_lead}") < text.index(f"#{tomorrow_lead}")      # сначала сегодня, потом завтра
+    assert "09:30" in text and "14:00" in text and "Otto Morgen" in text
+    assert f"#{other_master}" not in text                                      # чужие выезды не показываем
+    assert row["button_url"].endswith("/my")
+
+
+def test_my_command_empty_days(app, db, monkeypatch):
+    db.execute("UPDATE users SET telegram_chat_id = '111' WHERE id = ?", (app.ids["master1"],))
+    monkeypatch.setattr(jobs, "today_local", lambda: date(2026, 12, 10))
+    with app.app_context():
+        jobs.handle_update(db, _my(111))
+    text = db.execute("SELECT text FROM outbox").fetchone()["text"]
+    assert text.count("<b>") == 2                                              # оба дня есть, выездов нет
+
+
+def test_my_command_unknown_chat_and_manager(app, db):
+    db.execute("UPDATE users SET telegram_chat_id = '333' WHERE id = ?", (app.ids["manager"],))
+    with app.app_context():
+        assert jobs.handle_update(db, _my(999, lang="ru")) is None             # не привязан — приветствие
+        assert jobs.handle_update(db, _my(333)) is None                        # менеджер — подсказка
+    rows = db.execute("SELECT target, text FROM outbox ORDER BY id").fetchall()
+    assert rows[0]["target"] == "chat:999" and "Профиль" in rows[0]["text"]
+    assert rows[1]["target"] == "chat:333" and "/my" in rows[1]["text"]
+
+
+def test_my_command_ignored_in_group(app, db):
+    with app.app_context():
+        assert jobs.handle_update(db, {"message": {"text": "/my", "chat": {"id": -5, "type": "group"}}}) is None
+    assert db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 0
+
+
+def test_set_bot_commands(app, db, monkeypatch):
+    calls = []
+    monkeypatch.setattr(jobs, "call", lambda token, method, payload=None, **kw: calls.append((method, payload)))
+    with app.app_context():
+        assert jobs.set_bot_commands(db, "T") is True
+    langs = [p.get("language_code") for m, p in calls if m == "setMyCommands"]
+    assert langs == [None, "de", "ru"]
+    ru = next(p for m, p in calls if m == "setMyCommands" and p.get("language_code") == "ru")
+    assert ru["commands"][0]["command"] == "my" and "выезды" in ru["commands"][0]["description"]
+    assert ("setChatMenuButton", {"menu_button": {"type": "commands"}}) in calls

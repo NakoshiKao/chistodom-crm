@@ -87,24 +87,54 @@ def assigned(conn, lead_id, lang, changed: bool = False) -> tuple:
     return "\n".join(lines), _t(lang, "tg.open"), _url(f"/my/lead/{lead_id}")
 
 
-def master_digest(conn, master_id, day, lang) -> tuple:
+TG_LIMIT = 4000      # Telegram принимает до 4096 символов в сообщении
+
+
+def _day_label(day, lang) -> str:
+    return f"{_t(lang, f'weekday.short.{day.isoweekday()}')}, {day:%d.%m.}"
+
+
+def _day_jobs(conn, master_id, day, lang) -> list[str]:
+    """Выезды мастера за день (статус «Выезд назначен»), по одному блоку текста на выезд."""
     from app.timeutil import range_utc
     start, end = range_utc(day, day)
     rows = conn.execute(
         "SELECT l.*, c.name AS client_name, c.phone AS client_phone FROM leads l JOIN clients c ON c.id = l.client_id "
         "WHERE l.master_id = ? AND l.status = 'scheduled' AND l.scheduled_at >= ? AND l.scheduled_at < ? "
         "ORDER BY l.scheduled_at", (master_id, start, end)).fetchall()
-    head = _t(lang, "tg.digest_title", day=f"{_t(lang, f'weekday.short.{day.isoweekday()}')}, {day:%d.%m.}")
-    if not rows:
-        return f"🗓 <b>{head}</b>\n{_t(lang, 'tg.digest_empty')}", None, None
-    lines = [f"🗓 <b>{head}</b>"]
+    blocks = []
     for r in rows:
         start_l = local(r["scheduled_at"])
         address = ", ".join(x for x in (r["address"], r["postal_code"]) if x) or "—"
-        lines.append(f"\n<b>{start_l:%H:%M}</b> ({r['duration_min']} {_t(lang, 'unit.min')}) · #{r['id']}\n"
-                     f"{escape(address)}\n{escape(r['client_name'])} · {escape(phones.pretty(r['client_phone']))}\n"
-                     f"{_services_text(conn, r['id'], lang)}")
-    return "\n".join(lines), _t(lang, "tg.open"), _url("/my")
+        blocks.append(f"\n<b>{start_l:%H:%M}</b> ({r['duration_min']} {_t(lang, 'unit.min')}) · #{r['id']}\n"
+                      f"{escape(address)}\n{escape(r['client_name'])} · {escape(phones.pretty(r['client_phone']))}\n"
+                      f"{_services_text(conn, r['id'], lang)}")
+    return blocks
+
+
+def _fit(text: str, lang) -> str:
+    if len(text) <= TG_LIMIT:
+        return text
+    cut = text[:TG_LIMIT].rsplit("\n\n", 1)[0]
+    return cut + "\n\n… " + _t(lang, "tg.more_in_crm")
+
+
+def master_digest(conn, master_id, day, lang) -> tuple:
+    head = _t(lang, "tg.digest_title", day=_day_label(day, lang))
+    blocks = _day_jobs(conn, master_id, day, lang)
+    if not blocks:
+        return f"🗓 <b>{head}</b>\n{_t(lang, 'tg.digest_empty')}", None, None
+    return _fit("\n".join([f"🗓 <b>{head}</b>", *blocks]), lang), _t(lang, "tg.open"), _url("/my")
+
+
+def master_jobs(conn, master_id, today, lang) -> tuple:
+    """Ответ на команду /my: выезды мастера на сегодня и завтра."""
+    from datetime import timedelta
+    parts = []
+    for key, day in (("tg.my_today", today), ("tg.my_tomorrow", today + timedelta(days=1))):
+        blocks = _day_jobs(conn, master_id, day, lang) or [f"\n{_t(lang, 'master.no_jobs')}"]
+        parts.append("\n".join([f"🗓 <b>{_t(lang, key, day=_day_label(day, lang))}</b>", *blocks]))
+    return _fit("\n\n".join(parts), lang), _t(lang, "tg.open"), _url("/my")
 
 
 def owner_summary(conn, day, lang) -> tuple:

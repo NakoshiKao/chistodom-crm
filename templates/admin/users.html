@@ -2,6 +2,7 @@
 {% block title %}{{ t('nav.users') }}{% endblock %}
 {% block content %}
 <div class="page-head"><h1>{{ t('nav.users') }}</h1></div>
+<p class="muted small">{{ t('users.no_delete') }}</p>
 
 <div class="stack">
 {% for u in rows %}
