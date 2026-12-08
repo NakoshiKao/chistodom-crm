@@ -5,12 +5,13 @@
     .\scripts\run_local.ps1 -Seed           — пересоздать базу с демо-данными и запустить
     .\scripts\run_local.ps1 -Bulk 10000     — добавить 10 000 старых заявок (проверка скорости)
     .\scripts\run_local.ps1 -Seed -NoServer — только демо-данные, без запуска
+    .\scripts\run_local.ps1 -Telegram       — с живым ботом (сначала остановить воркер на сервере!)
 
   Пароли берутся из хранилища Накоши (F:\Claude\secrets\vault.ps1):
     chistodom_demo_password — пароль демо-пользователей (создаётся сам при первом -Seed)
-    chistodom_bot_token     — токен Telegram-бота (если нет — уведомления пишутся в data\logs\telegram.log)
+    chistodom_bot_token     — токен Telegram-бота, только с ключом -Telegram (бот работает на сервере)
 #>
-param([switch]$Seed, [int]$Bulk = 0, [switch]$NoServer, [int]$Port = 5000)
+param([switch]$Seed, [int]$Bulk = 0, [switch]$NoServer, [int]$Port = 5000, [switch]$Telegram)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
@@ -47,9 +48,11 @@ if ($Seed -or $Bulk) {
 }
 if ($NoServer) { return }
 
-$token = Get-VaultValue 'chistodom_bot_token'
+# Бот работает на сервере. Локально его подключаем только с ключом -Telegram, иначе два воркера
+# будут забирать сообщения одного бота и уведомления задвоятся.
+$token = if ($Telegram) { Get-VaultValue 'chistodom_bot_token' } else { $null }
 if ($token) { $env:TELEGRAM_BOT_TOKEN = $token }
-else { Write-Host 'Telegram-бот не настроен: уведомления пишутся в data\logs\telegram.log' }
+else { Write-Host 'Telegram выключен (бот работает на сервере): уведомления пишутся в data\logs\telegram.log' }
 Remove-Variable token
 
 $worker = Start-Process $py -ArgumentList 'worker.py' -WorkingDirectory $root -PassThru -WindowStyle Minimized
