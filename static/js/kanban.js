@@ -138,6 +138,20 @@
     move(dragged, body.dataset.drop);
   });
 
+  // ----- нажатие в любом месте карточки открывает заявку -----
+  // Кроме списка «Переместить» и ссылок; Ctrl/⌘ — в новой вкладке; выделение текста не считается нажатием.
+  board.addEventListener("click", function (e) {
+    var el = e.target.closest && e.target.closest(".kcard");
+    if (!el || el.classList.contains("busy") || e.button !== 0) return;
+    if (e.target.closest(".kcard-move, a, button, select, input, label")) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && String(sel).length > 0 && el.contains(sel.anchorNode)) return;
+    var link = el.querySelector(".kcard-title");
+    if (!link) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(link.href, "_blank", "noopener");
+    else window.location.href = link.href;
+  });
+
   // ----- список «Переместить» на карточке -----
   board.addEventListener("change", function (e) {
     var sel = e.target;
