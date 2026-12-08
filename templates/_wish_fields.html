@@ -1,0 +1,27 @@
+{# Пожелание клиента: период дат и окно по времени. Параметры: v (значения), legend, hint (bool), min_date. #}
+{% set times = wish_times() %}
+<fieldset class="field wish" data-wish>
+  <legend>{{ legend }}</legend>
+  <div class="row-2">
+    <label class="field">{{ t('wish.date_from') }}
+      <input type="date" name="preferred_date" {% if min_date %}min="{{ min_date }}"{% endif %} value="{{ v.preferred_date or '' }}" data-wish-from>
+    </label>
+    <label class="field">{{ t('wish.date_to') }}
+      <input type="date" name="preferred_date_to" min="{{ v.preferred_date or min_date or '' }}" value="{{ v.preferred_date_to or '' }}" data-wish-to>
+    </label>
+  </div>
+  <div class="row-2">
+    {% for name, label in (('preferred_time_from', 'wish.time_from'), ('preferred_time_to', 'wish.time_to')) %}
+      {% set cur = v[name] if v and v[name] else '' %}
+      <label class="field">{{ t(label) }}
+        <select name="{{ name }}">
+          <option value="">{{ t('wish.any_time') }}</option>
+          {% if cur and cur not in times %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}
+          {% for tm in times %}<option value="{{ tm }}" {{ 'selected' if tm == cur }}>{{ tm }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endfor %}
+  </div>
+  {% if hint %}<p class="muted small">{{ t('wish.hint') }}</p>{% endif %}
+</fieldset>
+<script src="{{ url_for('static', filename='js/wish.js') }}" defer></script>

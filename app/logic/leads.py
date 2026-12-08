@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from app import messages, notify, settings_store
 from app.db import transaction
-from app.domain import money, statuses
+from app.domain import money, statuses, wish
 from app.domain.schedule import conflicts as slots_conflict, default_duration
 from app.timeutil import from_db, local_to_utc, now_db, parse_date, parse_time, to_db
 
@@ -95,15 +95,18 @@ def _active_services(conn) -> dict:
 
 
 def create_lead(conn, *, client_id, source, services=(), comment=None, address=None, postal_code=None,
-                preferred_date=None, photos=(), user_id=None, notify_group=False, group_lang="de") -> int:
+                preferred_date=None, preferred_date_to=None, preferred_time_from=None, preferred_time_to=None,
+                photos=(), user_id=None, notify_group=False, group_lang="de") -> int:
     if source not in SOURCES:
         raise LeadError("bad_source")
     now = now_db()
     with transaction(conn):
         cur = conn.execute(
-            "INSERT INTO leads(client_id, source, status, comment, address, postal_code, preferred_date, photos, "
-            "created_at, updated_at) VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO leads(client_id, source, status, comment, address, postal_code, preferred_date, "
+            "preferred_date_to, preferred_time_from, preferred_time_to, photos, created_at, updated_at) "
+            "VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (client_id, source, comment or None, address or None, postal_code or None, preferred_date or None,
+             preferred_date_to or None, preferred_time_from or None, preferred_time_to or None,
              json.dumps(list(photos)), now, now))
         lead_id = cur.lastrowid
         active = _active_services(conn)
@@ -329,14 +332,16 @@ def update_details(conn, lead_id: int, data: dict) -> None:
     source = data.get("source")
     if source not in SOURCES:
         raise LeadError("bad_source")
-    pref = data.get("preferred_date") or None
-    if pref and parse_date(pref) is None:
-        raise LeadError("bad_datetime")
+    try:
+        w = wish.parse(data)           # менеджер может оставить и прошедшие даты
+    except wish.WishError as exc:
+        raise LeadError(exc.code) from None
     conn.execute(
-        "UPDATE leads SET source = ?, address = ?, postal_code = ?, preferred_date = ?, comment = ?, updated_at = ? "
-        "WHERE id = ?",
+        "UPDATE leads SET source = ?, address = ?, postal_code = ?, preferred_date = ?, preferred_date_to = ?, "
+        "preferred_time_from = ?, preferred_time_to = ?, comment = ?, updated_at = ? WHERE id = ?",
         ((source), (data.get("address") or "").strip()[:300] or None,
-         (data.get("postal_code") or "").strip()[:60] or None, pref,
+         (data.get("postal_code") or "").strip()[:60] or None,
+         w["preferred_date"], w["preferred_date_to"], w["preferred_time_from"], w["preferred_time_to"],
          (data.get("comment") or "").strip()[:4000] or None, now_db(), lead_id))
 
 

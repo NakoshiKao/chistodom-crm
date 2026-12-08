@@ -32,10 +32,8 @@
   <label class="field">{{ t('field.address') }}
     <input type="text" name="address" maxlength="300" value="{{ values.address or '' }}" placeholder="{{ t('field.address_ph') }}">
   </label>
-  <div class="row-2">
-    <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ values.postal_code or '' }}"></label>
-    <label class="field">{{ t('field.preferred_date') }}<input type="date" name="preferred_date" value="{{ values.preferred_date or '' }}"></label>
-  </div>
+  <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ values.postal_code or '' }}"></label>
+  {% with v=values, legend=t('wish.label'), hint=False, min_date=None %}{% include "_wish_fields.html" %}{% endwith %}
   <fieldset class="field">
     <legend>{{ t('field.services') }}</legend>
     <div class="checks">

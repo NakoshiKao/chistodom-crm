@@ -407,3 +407,9 @@ body.embed .public-wrap { padding: 0; }
 @media (forced-colors: active) {
   .vbar, .hbar { background: CanvasText; }
 }
+
+/* ---------- Пожелание клиента по времени ---------- */
+.wish-note { margin: 0; padding: .5rem .75rem; border-radius: 8px; background: var(--accent-soft); font-size: .9rem; }
+/* «с … по …» и «с … до …» всегда парой в одну строку, даже на узком телефоне */
+.wish .row-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.wish input[type=date] { min-width: 0; width: 100%; }

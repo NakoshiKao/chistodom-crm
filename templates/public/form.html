@@ -26,14 +26,10 @@
       <input type="tel" name="phone" required autocomplete="tel" value="{{ values.phone or '' }}" placeholder="0176 1234567">
     </label>
   </div>
-  <div class="row-2">
-    <label class="field">{{ t('form.district') }} *
-      <input type="text" name="postal_code" required maxlength="60" autocomplete="postal-code" value="{{ values.postal_code or '' }}" placeholder="28195 / Schwachhausen">
-    </label>
-    <label class="field">{{ t('form.date') }}
-      <input type="date" name="preferred_date" min="{{ min_date }}" value="{{ values.preferred_date or '' }}">
-    </label>
-  </div>
+  <label class="field">{{ t('form.district') }} *
+    <input type="text" name="postal_code" required maxlength="60" autocomplete="postal-code" value="{{ values.postal_code or '' }}" placeholder="28195 / Schwachhausen">
+  </label>
+  {% with v=values, legend=t('form.when'), hint=True %}{% include "_wish_fields.html" %}{% endwith %}
 
   <fieldset class="field">
     <legend>{{ t('form.what') }} *</legend>

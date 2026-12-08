@@ -12,7 +12,8 @@ Passwort ändern: Name oben rechts → Profil. Sprache: DE / RU oben rechts.
 2. **Kunden angerufen** → Karte im **Board** nach „Kontaktiert“ ziehen (am Handy: Auswahl „Verschieben nach…“ auf der Karte).
 3. **Preis:** in der Anfrage unter „Leistungen und Preis“ Mengen eintragen, ggf. Rabatt in %, Speichern.
 4. **Termin:** Karte nach „Termin vereinbart“ ziehen oder in der Anfrage „Termin vergeben“: Techniker, Datum,
-   Uhrzeit, Dauer. Überschneidungen (inkl. Fahrtzeit) lässt das System nicht zu. Der Techniker bekommt sofort eine Nachricht.
+   Uhrzeit, Dauer. Der Wunschtermin des Kunden (Datum „von … bis …“, Uhrzeit „von … bis …“) steht direkt über dem Button,
+   Datum und Uhrzeit werden daraus vorbelegt. Überschneidungen (inkl. Fahrtzeit) lässt das System nicht zu. Der Techniker bekommt sofort eine Nachricht.
    Alternativ im **Kalender** in eine freie Stelle klicken.
 5. **Nach dem Einsatz** meldet der Techniker „Erledigt“ mit Betrag. Wenn das Geld da ist: **„Zahlung bestätigen“** → Bezahlt.
 6. **Absage** jederzeit vor „Bezahlt“ – nur mit Grund.

@@ -12,11 +12,11 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from app import csrf, settings_store as S
 from app.db import get_db, transaction
-from app.domain import phones
+from app.domain import phones, wish
 from app.i18n import LANGS, pick_lang
 from app.logic import leads as L
 from app.logic.photos import PhotoError, delete_photos, save_photo
-from app.timeutil import now_db, now_utc, parse_date, to_db, today_local
+from app.timeutil import now_db, now_utc, to_db, today_local
 
 bp = Blueprint("public", __name__)
 HONEYPOT = "website"
@@ -86,7 +86,6 @@ def form():
     phone = phones.normalize(values.get("phone"))
     district = values.get("postal_code", "").strip()[:60]
     comment = values.get("comment", "").strip()[:2000]
-    pref = values.get("preferred_date") or None
     service_ids = [int(s) for s in request.form.getlist("services") if s.isdigit()]
     if not name:
         errors.append("form.err_name")
@@ -96,8 +95,11 @@ def form():
         errors.append("form.err_district")
     if not service_ids:
         errors.append("form.err_services")
-    if pref and (parse_date(pref) is None or parse_date(pref) < today_local()):
-        errors.append("form.err_date")
+    try:
+        wish_fields = wish.parse(values, today=today_local())
+    except wish.WishError as exc:
+        errors.append("err." + exc.code)
+        wish_fields = {}
     if not values.get("consent"):
         errors.append("form.err_consent")
     files = [f for f in request.files.getlist("photos") if f and f.filename]
@@ -121,7 +123,7 @@ def form():
         db.execute("INSERT INTO form_hits(ip, created_at) VALUES (?, ?)", (ip, now_db()))
         client_id, _ = L.find_or_create_client(db, name=name, phone=phone, postal_code=district)
         L.create_lead(db, client_id=client_id, source="website", services=[(s, 1) for s in service_ids],
-                      comment=comment or None, postal_code=district, preferred_date=pref, photos=saved,
+                      comment=comment or None, postal_code=district, **wish_fields, photos=saved,
                       notify_group=True, group_lang=S.get(db, "tg_group_lang"))
     return redirect(url_for("public.thanks", embed=1 if embed else None, lang=g.lang))
 

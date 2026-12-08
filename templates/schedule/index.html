@@ -87,7 +87,7 @@
       <select name="lead_id" required data-lead-select>
         <option value="">—</option>
         {% for w in waiting %}
-          <option value="{{ w.id }}" data-duration="{{ durations.get(w.id, 60) }}">#{{ w.id }} · {{ w.client_name }}{% if w.postal_code %} · {{ w.postal_code }}{% endif %}{% if w.preferred_date %} · {{ t('schedule.wish') }} {{ w.preferred_date[8:10] }}.{{ w.preferred_date[5:7] }}.{% endif %}</option>
+          <option value="{{ w.id }}" data-duration="{{ durations.get(w.id, 60) }}">#{{ w.id }} · {{ w.client_name }}{% if w.postal_code %} · {{ w.postal_code }}{% endif %}{% set when = wish_text(w) %}{% if when %} · {{ t('schedule.wish') }} {{ when }}{% endif %}</option>
         {% endfor %}
       </select>
     </label>

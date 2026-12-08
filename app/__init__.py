@@ -96,7 +96,19 @@ def _register_template_helpers(app):
         from app.logic.leads import reject_reason_label
         return reject_reason_label(reason, t)
 
+    def wish_text(lead):
+        from app.domain import wish
+        return wish.describe(lead, translate, g.get("lang", DEFAULT_LANG))
+
+    def wish_times():
+        from app import settings_store as S
+        from app.db import get_db
+        from app.domain import wish
+        wh = S.work_hours(get_db())
+        return wish.time_options(wh.start, wh.end)
+
     app.jinja_env.globals.update(
+        wish_text=wish_text, wish_times=wish_times,
         t=t, reject_label=reject_label, dt=dt, eur=eur, qty=qty, phone=phones.pretty, js_texts=js_texts,
         cents_input=money.cents_to_input, line_total=money.line_total, LANGS=LANGS,
     )

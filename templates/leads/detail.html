@@ -154,10 +154,11 @@
         </label>
         <div class="row-3">
           <label class="field">{{ t('field.date') }}<input type="date" name="date" required value="{{ sched_local.date().isoformat() if sched_local else (lead.preferred_date or today.isoformat()) }}"></label>
-          <label class="field">{{ t('field.time') }}<input type="time" name="time" step="900" required value="{{ sched_local.strftime('%H:%M') if sched_local else '09:00' }}"></label>
+          <label class="field">{{ t('field.time') }}<input type="time" name="time" step="900" required value="{{ sched_local.strftime('%H:%M') if sched_local else (lead.preferred_time_from or '09:00') }}"></label>
           <label class="field">{{ t('field.duration') }}<input type="number" name="duration" min="15" max="720" step="15" required value="{{ lead.duration_min or suggested }}"></label>
         </div>
-        {% if lead.preferred_date %}<p class="muted small">{{ t('field.preferred_date') }}: {{ lead.preferred_date[8:10] }}.{{ lead.preferred_date[5:7] }}.{{ lead.preferred_date[0:4] }}</p>{% endif %}
+        {% set when = wish_text(lead) %}
+        {% if when %}<p class="wish-note">🕒 {{ t('wish.label') }}: <b>{{ when }}</b></p>{% endif %}
         <button class="btn primary">{{ t('lead.save_schedule') if st == 'scheduled' else t('lead.assign') }}</button>
       </form>
     {% elif lead.scheduled_at %}
@@ -221,10 +222,8 @@
         <select name="source">{% for s in sources %}<option value="{{ s }}" {{ 'selected' if s == lead.source }}>{{ t('source.' + s) }}</option>{% endfor %}</select>
       </label>
       <label class="field">{{ t('field.address') }}<input type="text" name="address" maxlength="300" value="{{ lead.address or '' }}" placeholder="{{ t('field.address_ph') }}"></label>
-      <div class="row-2">
-        <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ lead.postal_code or '' }}"></label>
-        <label class="field">{{ t('field.preferred_date') }}<input type="date" name="preferred_date" value="{{ lead.preferred_date or '' }}"></label>
-      </div>
+      <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ lead.postal_code or '' }}"></label>
+      {% with v=lead, legend=t('wish.label'), hint=False, min_date=None %}{% include "_wish_fields.html" %}{% endwith %}
       <label class="field">{{ t('field.comment') }}<textarea name="comment" rows="3" maxlength="4000">{{ lead.comment or '' }}</textarea></label>
       <button class="btn">{{ t('common.save') }}</button>
     </form>

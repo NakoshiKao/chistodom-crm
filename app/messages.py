@@ -5,7 +5,7 @@ from html import escape
 
 from flask import current_app
 
-from app.domain import money, phones
+from app.domain import money, phones, wish
 from app.domain.maps import maps_url
 from app.i18n import translate
 from app.timeutil import local
@@ -56,9 +56,9 @@ def new_lead(conn, lead_id, lang) -> tuple:
         f"{_t(lang, 'field.postal_code')}: {escape(lead['postal_code'] or '—')}",
         f"{_t(lang, 'field.services')}: {_services_text(conn, lead_id, lang)}",
     ]
-    if lead["preferred_date"]:
-        y, m, d = lead["preferred_date"].split("-")
-        lines.append(f"{_t(lang, 'field.preferred_date')}: {d}.{m}.{y}")
+    when = wish.describe(lead, translate, lang)
+    if when:
+        lines.append(f"🕒 {_t(lang, 'wish.label')}: {when}")
     if lead["comment"]:
         lines.append(f"{_t(lang, 'field.comment')}: {escape(lead['comment'][:500])}")
     if photos:

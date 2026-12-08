@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template
 
 from app.auth import STAFF, flash_t, require, safe_next
 from app.db import get_db
-from app.domain import phones, statuses
+from app.domain import phones, statuses, wish
 from app.domain.schedule import default_duration
 from app.logic import leads as L
 from app.logic.leads import LeadError
@@ -160,9 +160,11 @@ def new():
         source = values.get("source", "phone")
         if source not in L.SOURCES:
             errors.append("err.bad_source")
-        pref = values.get("preferred_date") or None
-        if pref and parse_date(pref) is None:
-            errors.append("err.bad_datetime")
+        try:
+            wish_fields = wish.parse(values)
+        except wish.WishError as exc:
+            errors.append("err." + exc.code)
+            wish_fields = {}
         if not errors:
             cid, existed = L.find_or_create_client(
                 db, name=name, phone=phone, email=values.get("email", "").strip() or None,
@@ -174,7 +176,7 @@ def new():
                 comment=values.get("comment", "").strip()[:4000] or None,
                 address=values.get("address", "").strip()[:300] or None,
                 postal_code=values.get("postal_code", "").strip()[:60] or None,
-                preferred_date=pref, user_id=g.user["id"])
+                **wish_fields, user_id=g.user["id"])
             if existed:
                 flash_t("msg.linked_existing_client", "info")
             flash_t("msg.lead_created")

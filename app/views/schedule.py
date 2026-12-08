@@ -50,7 +50,8 @@ def index():
         it["height"] = max(24, (it["end"] - it["start"]).total_seconds() / 60)
 
     waiting = db.execute(
-        "SELECT l.id, l.status, l.postal_code, l.preferred_date, c.name AS client_name FROM leads l "
+        "SELECT l.id, l.status, l.postal_code, l.preferred_date, l.preferred_date_to, l.preferred_time_from, "
+        "l.preferred_time_to, c.name AS client_name FROM leads l "
         "JOIN clients c ON c.id = l.client_id WHERE l.status IN ('new', 'contacted') ORDER BY l.created_at LIMIT 200"
     ).fetchall()
     return render_template(
