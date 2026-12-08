@@ -1,4 +1,5 @@
 """Фоновые задачи: напоминания, сводки 18:00 / 9:00, отправка очереди, привязка Telegram."""
+import json
 from datetime import date, datetime, timedelta
 
 from app import jobs
@@ -77,7 +78,7 @@ def test_flush_without_token_writes_log(app, db):
 
 def test_flush_with_token_sends(app, db, monkeypatch):
     sent = []
-    monkeypatch.setattr(jobs, "send_message", lambda token, chat, text, bt, bu: sent.append((chat, text, bu)))
+    monkeypatch.setattr(jobs, "send_message", lambda token, chat, text, bt, bu, markup=None: sent.append((chat, text, bu)))
     db.execute("INSERT INTO settings(key, value) VALUES ('tg_group_chat_id', '-100500')")
     with app.app_context():
         from app import notify
@@ -138,39 +139,107 @@ def test_button_url_ok():
     assert not button_url_ok("http://printer.local/x")
 
 
-def _my(chat_id, lang="de"):
-    return {"message": {"text": "/my", "chat": {"id": chat_id, "type": "private"},
+def _my(chat_id, lang="de", arg=""):
+    return {"message": {"text": f"/my {arg}".strip(), "chat": {"id": chat_id, "type": "private"},
                         "from": {"id": chat_id, "language_code": lang}}}
 
 
-def test_my_command_lists_today_and_tomorrow(app, db, manager, monkeypatch):
+def _markup(row):
+    return json.loads(row["reply_markup"]) if row["reply_markup"] else None
+
+
+def _week_setup(app, db, manager, monkeypatch):
     db.execute("UPDATE users SET telegram_chat_id = '111' WHERE id = ?", (app.ids["master1"],))
-    today_lead = make_lead(app, db)
-    tomorrow_lead = make_lead(app, db, phone="+4917611111111", name="Otto Morgen")
-    other_master = make_lead(app, db, phone="+4917622222222", name="Fremd")
-    schedule(manager, app, today_lead, master="master1", date="2026-12-10", time="09:30")
-    schedule(manager, app, tomorrow_lead, master="master1", date="2026-12-11", time="14:00")
-    schedule(manager, app, other_master, master="master2", date="2026-12-10", time="09:30")
+    ids = {
+        "today": make_lead(app, db),
+        "tomorrow": make_lead(app, db, phone="+4917611111111", name="Otto Morgen"),
+        "in5days": make_lead(app, db, phone="+4917633333333", name="Paula Später"),
+        "in9days": make_lead(app, db, phone="+4917644444444", name="Zu Spät"),
+        "other": make_lead(app, db, phone="+4917622222222", name="Fremd"),
+    }
+    schedule(manager, app, ids["today"], master="master1", date="2026-12-10", time="09:30")
+    schedule(manager, app, ids["tomorrow"], master="master1", date="2026-12-11", time="14:00")
+    schedule(manager, app, ids["in5days"], master="master1", date="2026-12-15", time="11:00")
+    schedule(manager, app, ids["in9days"], master="master1", date="2026-12-19", time="11:00")
+    schedule(manager, app, ids["other"], master="master2", date="2026-12-10", time="09:30")
     db.execute("DELETE FROM outbox")
     monkeypatch.setattr(jobs, "today_local", lambda: date(2026, 12, 10))
+    return ids
+
+
+def test_my_command_today_with_route_buttons(app, db, manager, monkeypatch):
+    ids = _week_setup(app, db, manager, monkeypatch)
     with app.app_context():
         assert jobs.handle_update(db, _my(111)) == "my"
-    row = db.execute("SELECT target, text, button_url FROM outbox").fetchone()
-    assert row["target"] == f"user:{app.ids['master1']}"
+    row = db.execute("SELECT target, text, reply_markup FROM outbox").fetchone()
+    assert row["target"] == "chat:111"
+    assert f"#{ids['today']}" in row["text"] and f"#{ids['tomorrow']}" not in row["text"]
+    assert f"#{ids['other']}" not in row["text"]                              # чужие выезды не показываем
+    kb = _markup(row)["inline_keyboard"]
+    route, card = kb[0]
+    assert "09:30" in route["text"] and route["url"].startswith("https://www.google.com/maps/dir/?api=1&destination=")
+    assert "Am+Wall+1" in route["url"] and "Bremen" in route["url"]
+    assert card["url"].endswith(f"/my/lead/{ids['today']}")
+    periods = kb[-1]
+    assert [b["callback_data"] for b in periods] == ["my:today", "my:tomorrow", "my:week"]
+    assert periods[0]["text"].startswith("▸")                                 # выбранный период отмечен
+
+
+def test_my_command_week(app, db, manager, monkeypatch):
+    ids = _week_setup(app, db, manager, monkeypatch)
+    with app.app_context():
+        jobs.handle_update(db, _my(111, arg="week"))
+    row = db.execute("SELECT text, reply_markup FROM outbox").fetchone()
     text = row["text"]
-    assert text.index(f"#{today_lead}") < text.index(f"#{tomorrow_lead}")      # сначала сегодня, потом завтра
-    assert "09:30" in text and "14:00" in text and "Otto Morgen" in text
-    assert f"#{other_master}" not in text                                      # чужие выезды не показываем
-    assert row["button_url"].endswith("/my")
+    assert text.index(f"#{ids['today']}") < text.index(f"#{ids['tomorrow']}") < text.index(f"#{ids['in5days']}")
+    assert f"#{ids['in9days']}" not in text                                    # за пределами 7 дней
+    assert "Di, 15.12." in text                                                # заголовок дня
+    kb = _markup(row)["inline_keyboard"]
+    assert len(kb) == 3 + 1                                                    # 3 выезда + строка периодов
+    assert kb[2][0]["text"].startswith("🗺 Di 11:00")
+
+
+def test_period_button_edits_message(app, db, manager, monkeypatch):
+    ids = _week_setup(app, db, manager, monkeypatch)
+    calls = []
+    monkeypatch.setattr(jobs, "edit_message", lambda token, chat, mid, text, markup=None: calls.append((chat, mid, text, markup)))
+    monkeypatch.setattr(jobs, "call", lambda token, method, payload=None, **kw: calls.append((method, payload)))
+    cq = {"id": "cb1", "data": "my:tomorrow", "message": {"message_id": 77, "chat": {"id": 111, "type": "private"}}}
+    with app.app_context():
+        assert jobs.handle_update(db, {"callback_query": cq}, "T") == "my_edit"
+    chat, mid, text, markup = calls[0]
+    assert (chat, mid) == (111, 77) and f"#{ids['tomorrow']}" in text and f"#{ids['today']}" not in text
+    assert markup["inline_keyboard"][-1][1]["text"].startswith("▸")
+    assert ("answerCallbackQuery", {"callback_query_id": "cb1"}) in calls
+
+
+def test_period_button_from_stranger_only_answered(app, db, monkeypatch):
+    calls = []
+    monkeypatch.setattr(jobs, "edit_message", lambda *a, **k: calls.append("edit"))
+    monkeypatch.setattr(jobs, "call", lambda token, method, payload=None, **kw: calls.append(method))
+    cq = {"id": "cb2", "data": "my:week", "message": {"message_id": 5, "chat": {"id": 999, "type": "private"}}}
+    with app.app_context():
+        assert jobs.handle_update(db, {"callback_query": cq}, "T") is None
+    assert calls == ["answerCallbackQuery"]
+
+
+def test_my_command_direct_send_with_token(app, db, manager, monkeypatch):
+    _week_setup(app, db, manager, monkeypatch)
+    sent = []
+    monkeypatch.setattr(jobs, "send_message", lambda token, chat, text, *a, reply_markup=None: sent.append((chat, reply_markup)))
+    with app.app_context():
+        jobs.handle_update(db, _my(111), "T")
+    assert sent and sent[0][0] == 111 and sent[0][1]["inline_keyboard"]
+    assert db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 0        # не через очередь
 
 
 def test_my_command_empty_days(app, db, monkeypatch):
     db.execute("UPDATE users SET telegram_chat_id = '111' WHERE id = ?", (app.ids["master1"],))
     monkeypatch.setattr(jobs, "today_local", lambda: date(2026, 12, 10))
     with app.app_context():
-        jobs.handle_update(db, _my(111))
-    text = db.execute("SELECT text FROM outbox").fetchone()["text"]
-    assert text.count("<b>") == 2                                              # оба дня есть, выездов нет
+        jobs.handle_update(db, _my(111, arg="week"))
+    row = db.execute("SELECT text, reply_markup FROM outbox").fetchone()
+    assert "keine Einsätze" in row["text"] and len(_markup(row)["inline_keyboard"]) == 1
 
 
 def test_my_command_unknown_chat_and_manager(app, db):
@@ -187,6 +256,31 @@ def test_my_command_ignored_in_group(app, db):
     with app.app_context():
         assert jobs.handle_update(db, {"message": {"text": "/my", "chat": {"id": -5, "type": "group"}}}) is None
     assert db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 0
+
+
+def test_assigned_and_digest_have_route_buttons(app, db, manager):
+    db.execute("UPDATE users SET telegram_chat_id = '111' WHERE id = ?", (app.ids["master1"],))
+    lid = make_lead(app, db)
+    db.execute("DELETE FROM outbox")
+    schedule(manager, app, lid, master="master1", date="2026-12-11", time="09:30")
+    row = db.execute("SELECT reply_markup FROM outbox").fetchone()
+    route, card = _markup(row)["inline_keyboard"][0]
+    assert "google.com/maps" in route["url"] and card["url"].endswith(f"/my/lead/{lid}")
+    db.execute("DELETE FROM outbox")
+    with app.app_context():
+        jobs.master_digest(db, today=date(2026, 12, 10))
+    kb = _markup(db.execute("SELECT reply_markup FROM outbox WHERE target = ?", (f"user:{app.ids['master1']}",)).fetchone())
+    assert "09:30" in kb["inline_keyboard"][0][0]["text"] and kb["inline_keyboard"][-1][0]["url"].endswith("/my")
+
+
+def test_send_message_drops_bad_url_buttons(monkeypatch):
+    from app import telegram
+    sent = {}
+    monkeypatch.setattr(telegram, "call", lambda token, method, payload: sent.update(payload))
+    telegram.send_message("T", 1, "x", reply_markup={"inline_keyboard": [
+        [{"text": "a", "url": "http://localhost:5000/x"}, {"text": "b", "url": "https://maps.example.com"}],
+        [{"text": "c", "url": "http://localhost/y"}]]})
+    assert sent["reply_markup"] == {"inline_keyboard": [[{"text": "b", "url": "https://maps.example.com"}]]}
 
 
 def test_set_bot_commands(app, db, monkeypatch):

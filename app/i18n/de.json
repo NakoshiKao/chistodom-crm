@@ -428,9 +428,17 @@
   "tg.bad_code": "Der Code ist ungültig oder abgelaufen. Bitte in der CRM einen neuen Link erzeugen.",
   "tg.linked_user": "Verbunden: {name}. Ab jetzt kommen hier Ihre Benachrichtigungen.",
   "tg.linked_group": "Gruppe verbunden. Neue Anfragen und Erinnerungen kommen ab jetzt hierher.",
-  "tg.cmd_my": "Meine Einsätze heute und morgen",
-  "tg.my_today": "Heute ({day})",
-  "tg.my_tomorrow": "Morgen ({day})",
+  "tg.cmd_my": "Meine Einsätze: heute, morgen, Woche",
+  "tg.my_today": "heute, {day}",
+  "tg.my_tomorrow": "morgen, {day}",
   "tg.my_not_master": "Der Befehl /my zeigt die Einsätze von Technikern. Anfragen und Kalender finden Sie in der CRM.",
-  "tg.more_in_crm": "weitere in der CRM"
+  "tg.more_in_crm": "weitere in der CRM",
+  "tg.my_title": "Meine Einsätze",
+  "tg.my_week": "Woche {start}–{end}",
+  "tg.my_week_empty": "In den nächsten 7 Tagen keine Einsätze.",
+  "tg.period_today": "Heute",
+  "tg.period_tomorrow": "Morgen",
+  "tg.period_week": "Woche",
+  "tg.btn_route": "Route",
+  "tg.all_jobs": "Alle Einsätze"
 }

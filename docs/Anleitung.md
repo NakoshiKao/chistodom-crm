@@ -18,7 +18,8 @@ Passwort ändern: Name oben rechts → Profil. Sprache: DE / RU oben rechts.
 
 ## Techniker
 
-- **Meine Einsätze**: heute und morgen. **Route** öffnet Google Maps, **Anrufen** ruft den Kunden an.
+- **Meine Einsätze**: Reiter „Heute“, „Morgen“, „Woche“. **Route** startet die Navigation in Google Maps, **Anrufen** ruft den Kunden an.
+- **In Telegram:** Button „Menü“ → **/my** – dieselben Einsätze mit „Heute / Morgen / Woche“ und „🗺 Route“ bei jedem Einsatz.
 - Nach der Arbeit: **Erledigt …** → tatsächlichen Betrag und Zahlungsart eintragen → **Einsatz als erledigt melden**.
 - Telegram verbinden (Profil → Telegram verbinden → Start): neue Einsätze sofort, jeden Abend um 18:00 die Einsätze für morgen.
 

@@ -1,10 +1,12 @@
-"""Тексты уведомлений в Telegram (HTML). Каждая функция возвращает (text, button_text, button_url)."""
+"""Тексты уведомлений в Telegram (HTML). Каждая функция возвращает (text, button_text, button_url[, reply_markup]):
+одна кнопка — запасной вариант, reply_markup с несколькими кнопками важнее."""
 import json
 from html import escape
 
 from flask import current_app
 
 from app.domain import money, phones
+from app.domain.maps import maps_url
 from app.i18n import translate
 from app.timeutil import local
 
@@ -84,32 +86,55 @@ def assigned(conn, lead_id, lang, changed: bool = False) -> tuple:
     ]
     if lead["comment"]:
         lines.append(f"{_t(lang, 'field.comment')}: {escape(lead['comment'][:500])}")
-    return "\n".join(lines), _t(lang, "tg.open"), _url(f"/my/lead/{lead_id}")
+    open_url = _url(f"/my/lead/{lead_id}")
+    row = [{"text": f"📄 {_t(lang, 'tg.open')}", "url": open_url}]
+    if maps_url(lead):
+        row.insert(0, {"text": f"🗺 {_t(lang, 'tg.btn_route')}", "url": maps_url(lead)})
+    return "\n".join(lines), _t(lang, "tg.open"), open_url, {"inline_keyboard": [row]}
 
 
-TG_LIMIT = 4000      # Telegram принимает до 4096 символов в сообщении
+# ---------- выезды мастера: сводка в 18:00 и команда /my ----------
+
+TG_LIMIT = 4000          # Telegram принимает до 4096 символов в сообщении
+MAX_JOB_BUTTONS = 40     # и до 100 кнопок; больше 40 выездов в списке не бывает, но на всякий случай
+PERIODS = ("today", "tomorrow", "week")
+WEEK_DAYS = 7
 
 
 def _day_label(day, lang) -> str:
     return f"{_t(lang, f'weekday.short.{day.isoweekday()}')}, {day:%d.%m.}"
 
 
-def _day_jobs(conn, master_id, day, lang) -> list[str]:
-    """Выезды мастера за день (статус «Выезд назначен»), по одному блоку текста на выезд."""
+def _master_jobs(conn, master_id, d_from, d_to):
+    """Выезды мастера в статусе «Выезд назначен» с d_from по d_to включительно (даты по Берлину)."""
     from app.timeutil import range_utc
-    start, end = range_utc(day, day)
-    rows = conn.execute(
+    start, end = range_utc(d_from, d_to)
+    return conn.execute(
         "SELECT l.*, c.name AS client_name, c.phone AS client_phone FROM leads l JOIN clients c ON c.id = l.client_id "
         "WHERE l.master_id = ? AND l.status = 'scheduled' AND l.scheduled_at >= ? AND l.scheduled_at < ? "
         "ORDER BY l.scheduled_at", (master_id, start, end)).fetchall()
-    blocks = []
-    for r in rows:
-        start_l = local(r["scheduled_at"])
-        address = ", ".join(x for x in (r["address"], r["postal_code"]) if x) or "—"
-        blocks.append(f"\n<b>{start_l:%H:%M}</b> ({r['duration_min']} {_t(lang, 'unit.min')}) · #{r['id']}\n"
-                      f"{escape(address)}\n{escape(r['client_name'])} · {escape(phones.pretty(r['client_phone']))}\n"
-                      f"{_services_text(conn, r['id'], lang)}")
-    return blocks
+
+
+def _job_block(conn, r, lang, compact=False) -> str:
+    start_l = local(r["scheduled_at"])
+    address = ", ".join(x for x in (r["address"], r["postal_code"]) if x) or "—"
+    head = f"<b>{start_l:%H:%M}</b> ({r['duration_min']} {_t(lang, 'unit.min')}) · #{r['id']}"
+    who = f"{escape(r['client_name'])} · {escape(phones.pretty(r['client_phone']))}"
+    if compact:
+        return f"{head}\n{escape(address)} · {who}"
+    return f"{head}\n{escape(address)}\n{who}\n{_services_text(conn, r['id'], lang)}"
+
+
+def _job_buttons(r, lang, with_day=False) -> list:
+    """Строка кнопок одного выезда: «🗺 09:30 · Маршрут» и «📄 #601» (карточка в CRM)."""
+    start_l = local(r["scheduled_at"])
+    when = (f"{_t(lang, f'weekday.short.{start_l.isoweekday()}')} " if with_day else "") + f"{start_l:%H:%M}"
+    row = []
+    route = maps_url(r)
+    if route:
+        row.append({"text": f"🗺 {when} · {_t(lang, 'tg.btn_route')}", "url": route})
+    row.append({"text": f"📄 #{r['id']}" if route else f"📄 {when} · #{r['id']}", "url": _url(f"/my/lead/{r['id']}")})
+    return row
 
 
 def _fit(text: str, lang) -> str:
@@ -121,20 +146,43 @@ def _fit(text: str, lang) -> str:
 
 def master_digest(conn, master_id, day, lang) -> tuple:
     head = _t(lang, "tg.digest_title", day=_day_label(day, lang))
-    blocks = _day_jobs(conn, master_id, day, lang)
-    if not blocks:
+    rows = _master_jobs(conn, master_id, day, day)
+    if not rows:
         return f"🗓 <b>{head}</b>\n{_t(lang, 'tg.digest_empty')}", None, None
-    return _fit("\n".join([f"🗓 <b>{head}</b>", *blocks]), lang), _t(lang, "tg.open"), _url("/my")
+    text = "\n\n".join([f"🗓 <b>{head}</b>", *(_job_block(conn, r, lang) for r in rows)])
+    keyboard = [_job_buttons(r, lang) for r in rows[:MAX_JOB_BUTTONS]]
+    keyboard.append([{"text": f"📋 {_t(lang, 'tg.all_jobs')}", "url": _url("/my")}])
+    return _fit(text, lang), _t(lang, "tg.open"), _url("/my"), {"inline_keyboard": keyboard}
 
 
-def master_jobs(conn, master_id, today, lang) -> tuple:
-    """Ответ на команду /my: выезды мастера на сегодня и завтра."""
+def master_jobs(conn, master_id, period, today, lang) -> tuple:
+    """Ответ на /my и на кнопки периода: (text, reply_markup). period — today / tomorrow / week."""
     from datetime import timedelta
-    parts = []
-    for key, day in (("tg.my_today", today), ("tg.my_tomorrow", today + timedelta(days=1))):
-        blocks = _day_jobs(conn, master_id, day, lang) or [f"\n{_t(lang, 'master.no_jobs')}"]
-        parts.append("\n".join([f"🗓 <b>{_t(lang, key, day=_day_label(day, lang))}</b>", *blocks]))
-    return _fit("\n\n".join(parts), lang), _t(lang, "tg.open"), _url("/my")
+    period = period if period in PERIODS else "today"
+    if period == "week":
+        d_from, d_to = today, today + timedelta(days=WEEK_DAYS - 1)
+        title = _t(lang, "tg.my_week", start=f"{d_from:%d.%m.}", end=f"{d_to:%d.%m.}")
+    else:
+        d_from = d_to = today + timedelta(days=1 if period == "tomorrow" else 0)
+        title = _t(lang, f"tg.my_{period}", day=_day_label(d_from, lang))
+    rows = _master_jobs(conn, master_id, d_from, d_to)
+    parts = [f"🗓 <b>{_t(lang, 'tg.my_title')} · {title}</b>"]
+    if not rows:
+        parts.append(_t(lang, "tg.my_week_empty" if period == "week" else "master.no_jobs"))
+    elif period == "week":
+        current = None
+        for r in rows:
+            day = local(r["scheduled_at"]).date()
+            if day != current:
+                parts.append(f"<b>— {_day_label(day, lang)} —</b>")
+                current = day
+            parts.append(_job_block(conn, r, lang, compact=True))
+    else:
+        parts.extend(_job_block(conn, r, lang) for r in rows)
+    keyboard = [_job_buttons(r, lang, with_day=period == "week") for r in rows[:MAX_JOB_BUTTONS]]
+    keyboard.append([{"text": ("▸ " if p == period else "") + _t(lang, f"tg.period_{p}"), "callback_data": f"my:{p}"}
+                     for p in PERIODS])
+    return _fit("\n\n".join(parts), lang), {"inline_keyboard": keyboard}
 
 
 def owner_summary(conn, day, lang) -> tuple:

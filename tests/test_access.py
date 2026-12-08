@@ -41,7 +41,7 @@ def test_master_list_shows_only_own(app, db, manager, master1, master2):
     schedule(manager, app, b, master="master2", date=day, time="10:00")
     page = master1.get("/my").get_data(as_text=True)
     assert "Kunde Eins" in page and "Kunde Zwei" not in page
-    assert "google.com/maps/search/?api=1&amp;query=Am+Wall+1" in page
+    assert "google.com/maps/dir/?api=1&amp;destination=Am+Wall+1" in page
 
 
 def test_manager_cannot_admin(manager):
@@ -100,3 +100,20 @@ def test_open_redirect_blocked(app):
     c = app.test_client()
     r = c.post("/login?next=//evil.example/x", data={"email": "admin@t.de", "password": PW})
     assert r.headers["Location"] in ("/leads/board", "http://localhost/leads/board")
+
+
+def test_master_period_tabs(app, db, manager, master1):
+    from datetime import timedelta
+    from app.timeutil import today_local
+    today = today_local()
+    near = make_lead(app, db, name="Kunde Morgen", phone="+491703333333")
+    far = make_lead(app, db, name="Kunde Woche", phone="+491704444444")
+    schedule(manager, app, near, master="master1", date=(today + timedelta(days=1)).isoformat(), time="10:00")
+    schedule(manager, app, far, master="master1", date=(today + timedelta(days=5)).isoformat(), time="10:00")
+    today_page = master1.get("/my").get_data(as_text=True)
+    assert "Kunde Morgen" not in today_page and "Kunde Woche" not in today_page
+    tomorrow = master1.get("/my?period=tomorrow").get_data(as_text=True)
+    assert "Kunde Morgen" in tomorrow and "Kunde Woche" not in tomorrow
+    week = master1.get("/my?period=week").get_data(as_text=True)
+    assert "Kunde Morgen" in week and "Kunde Woche" in week
+    assert master1.get("/my?period=year").status_code == 200          # неизвестный период — как «сегодня»

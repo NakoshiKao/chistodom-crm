@@ -1,5 +1,6 @@
 """Фоновые задачи worker'а. Каждая функция получает своё соединение с базой.
 Вызываются внутри app.app_context() (нужны настройки и переводы)."""
+import json
 import logging
 from datetime import timedelta
 from pathlib import Path
@@ -9,7 +10,7 @@ from flask import current_app
 from app import messages, notify, settings_store as S
 from app.db import transaction
 from app.i18n import translate
-from app.telegram import TelegramError, send_message, call
+from app.telegram import TelegramError, call, edit_message, send_message
 from app.timeutil import from_db, now_db, now_utc, to_db, today_local
 
 log = logging.getLogger("worker")
@@ -43,7 +44,8 @@ def flush_outbox(conn, token: str, log_dir: Path, limit: int = 30) -> int:
             log_dir.mkdir(parents=True, exist_ok=True)
             with open(log_dir / "telegram.log", "a", encoding="utf-8") as fh:
                 fh.write(f"--- {now_db()} UTC -> {r['target']} (chat {chat or '-'})\n{r['text']}\n"
-                         f"[{r['button_text'] or ''}] {r['button_url'] or ''}\n\n")
+                         f"[{r['button_text'] or ''}] {r['button_url'] or ''}\n"
+                         + (f"{r['reply_markup']}\n" if r["reply_markup"] else "") + "\n")
             conn.execute("UPDATE outbox SET sent_at = ?, last_error = 'logged: no bot token' WHERE id = ?",
                          (now_db(), r["id"]))
             sent += 1
@@ -53,7 +55,8 @@ def flush_outbox(conn, token: str, log_dir: Path, limit: int = 30) -> int:
                          (now_db(), r["id"]))
             continue
         try:
-            send_message(token, chat, r["text"], r["button_text"], r["button_url"])
+            send_message(token, chat, r["text"], r["button_text"], r["button_url"],
+                         json.loads(r["reply_markup"]) if r["reply_markup"] else None)
             conn.execute("UPDATE outbox SET sent_at = ?, attempts = attempts + 1, last_error = NULL WHERE id = ?",
                          (now_db(), r["id"]))
             sent += 1
@@ -128,8 +131,26 @@ def _use_code(conn, code: str, purpose: str):
     return row
 
 
-def handle_update(conn, update: dict) -> str | None:
-    """Возвращает, что сделано: 'user', 'group', 'bad_code' или None."""
+def _active_user_by_chat(conn, chat_id):
+    return conn.execute("SELECT id, role, lang FROM users WHERE telegram_chat_id = ? AND is_active = 1",
+                        (str(chat_id),)).fetchone()
+
+
+def _reply(conn, token, chat_id, text, markup=None) -> None:
+    """Ответ на команду: сразу, если есть токен (не ждём очередь 5 с); при сбое или без токена — через outbox."""
+    if token:
+        try:
+            send_message(token, chat_id, text, reply_markup=markup)
+            return
+        except TelegramError as exc:
+            log.warning("direct reply failed, queued: %s", exc)
+    notify.enqueue(conn, f"chat:{chat_id}", text, reply_markup=markup)
+
+
+def handle_update(conn, update: dict, token: str | None = None) -> str | None:
+    """Возвращает, что сделано: 'user', 'group', 'my', 'my_edit', 'bad_code' или None."""
+    if update.get("callback_query"):
+        return handle_callback(conn, update["callback_query"], token)
     msg = update.get("message") or {}
     text = (msg.get("text") or "").strip()
     chat = msg.get("chat") or {}
@@ -141,15 +162,15 @@ def handle_update(conn, update: dict) -> str | None:
     lang = "ru" if ((msg.get("from") or {}).get("language_code") or "").startswith("ru") else "de"
     with transaction(conn):
         if command == "/my" and chat.get("type") == "private":
-            user = conn.execute("SELECT id, role, lang FROM users WHERE telegram_chat_id = ? AND is_active = 1",
-                                (str(chat["id"]),)).fetchone()
+            user = _active_user_by_chat(conn, chat["id"])
             if user is None:
-                notify.enqueue(conn, f"chat:{chat['id']}", translate("tg.hello", lang))
+                _reply(conn, token, chat["id"], translate("tg.hello", lang))
                 return None
             if user["role"] != "master":
-                notify.enqueue(conn, f"chat:{chat['id']}", translate("tg.my_not_master", user["lang"]))
+                _reply(conn, token, chat["id"], translate("tg.my_not_master", user["lang"]))
                 return None
-            notify.to_user(conn, user["id"], messages.master_jobs(conn, user["id"], today_local(), user["lang"]))
+            period = arg.lower() if arg.lower() in messages.PERIODS else "today"
+            _reply(conn, token, chat["id"], *messages.master_jobs(conn, user["id"], period, today_local(), user["lang"]))
             return "my"
         if command == "/start" and chat.get("type") == "private":
             if not arg:
@@ -177,6 +198,30 @@ def handle_update(conn, update: dict) -> str | None:
     return None
 
 
+def handle_callback(conn, cq: dict, token: str | None) -> str | None:
+    """Кнопки «Сегодня / Завтра / Неделя» под ответом на /my: перерисовываем то же сообщение."""
+    data = cq.get("data") or ""
+    msg = cq.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    result = None
+    try:
+        if not token or not data.startswith("my:") or chat_id is None:
+            return None
+        user = _active_user_by_chat(conn, chat_id)
+        if user is None or user["role"] != "master":
+            return None
+        text, markup = messages.master_jobs(conn, user["id"], data[3:], today_local(), user["lang"])
+        edit_message(token, chat_id, msg["message_id"], text, markup)
+        result = "my_edit"
+    finally:
+        if token and cq.get("id"):
+            try:      # без ответа у кнопки в Telegram крутятся «часики»
+                call(token, "answerCallbackQuery", {"callback_query_id": cq["id"]})
+            except TelegramError as exc:
+                log.warning("answerCallbackQuery: %s", exc)
+    return result
+
+
 def handle_migration(conn, update: dict) -> None:
     """Группа стала супергруппой — у неё новый chat_id."""
     msg = update.get("message") or {}
@@ -188,11 +233,11 @@ def handle_migration(conn, update: dict) -> None:
 def poll_updates(conn, token: str, timeout: int = 25) -> int:
     offset = S.get_int(conn, "tg_update_offset")
     updates = call(token, "getUpdates", {"offset": offset, "timeout": timeout,
-                                         "allowed_updates": ["message"]}, timeout=timeout + 10)
+                                         "allowed_updates": ["message", "callback_query"]}, timeout=timeout + 10)
     for upd in updates:
         try:
             handle_migration(conn, upd)
-            handle_update(conn, upd)
+            handle_update(conn, upd, token)
         except Exception:      # одно плохое сообщение не должно останавливать бота
             log.exception("update %s failed", upd.get("update_id"))
         S.set_(conn, "tg_update_offset", int(upd["update_id"]) + 1)

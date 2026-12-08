@@ -1,9 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ t('nav.my') }}{% endblock %}
 {% block content %}
+<div class="page-head">
+  <h1>{{ t('nav.my') }}</h1>
+  <nav class="seg-links" aria-label="{{ t('nav.my') }}">
+    {% for p in periods %}<a href="{{ url_for('master.my', period=p) }}" class="{{ 'active' if p == period }}" {{ 'aria-current=page' if p == period }}>{{ t('tg.period_' + p) }}</a>{% endfor %}
+  </nav>
+</div>
+{% if not days %}<p class="muted card">{{ t('tg.my_week_empty') }}</p>{% endif %}
 {% for d in days %}
-  <h2 class="day-title">{{ t('master.today') if loop.first else t('master.tomorrow') }}
-    <span class="muted">{{ t('weekday.short.' ~ d.day.isoweekday()) }}, {{ d.day.strftime('%d.%m.') }}</span></h2>
+  {% set delta = (d.day - today).days %}
+  <h2 class="day-title">{{ t('master.today') if delta == 0 else (t('master.tomorrow') if delta == 1 else t('weekday.short.' ~ d.day.isoweekday())) }}
+    <span class="muted">{% if delta <= 1 %}{{ t('weekday.short.' ~ d.day.isoweekday()) }}, {% endif %}{{ d.day.strftime('%d.%m.') }}</span></h2>
   {% if not d.rows %}
     <p class="muted card">{{ t('master.no_jobs') }}</p>
   {% endif %}
