@@ -2,6 +2,7 @@
 
 **Adresse:** https://crm.… (Lesezeichen anlegen). **Anmelden** mit E-Mail und Passwort vom Inhaber.
 Passwort ändern: Name oben rechts → Profil. Sprache: DE / RU oben rechts.
+**Auf dem Handy** lässt sich die CRM als App installieren: Profil → „App auf dem Handy“ (Android: Chrome → ⋮ → „App installieren“; iPhone: Safari → „Teilen“ → „Zum Home-Bildschirm“).
 
 ## Manager
 

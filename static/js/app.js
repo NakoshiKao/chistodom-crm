@@ -83,5 +83,40 @@
     if (btn) { var dlg = btn.closest("dialog"); if (dlg) dlg.close("cancel"); }
   });
 
+  // PWA: service worker (нужен для установки на телефон) и кнопка «Установить приложение» в профиле
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+  }
+  function showAll(sel, on) { document.querySelectorAll(sel).forEach(function (el) { el.hidden = !on; }); }
+  function markInstalled() {
+    showAll("[data-pwa-install]", false); showAll("[data-pwa-ios]", false);
+    showAll("[data-pwa-manual]", false); showAll("[data-pwa-installed]", true);
+  }
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (standalone) {
+    markInstalled();
+  } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+    showAll("[data-pwa-ios]", true); showAll("[data-pwa-manual]", false);
+  }
+  var installPrompt = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    showAll("[data-pwa-install]", true); showAll("[data-pwa-manual]", false);
+  });
+  document.querySelectorAll("[data-pwa-install] button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      installPrompt.userChoice.then(function (choice) {
+        installPrompt = null;
+        if (choice.outcome === "accepted") markInstalled(); else showAll("[data-pwa-install]", false);
+      });
+    });
+  });
+  window.addEventListener("appinstalled", markInstalled);
+
   window.CRM = { t: t, post: post, toast: toast, formatEur: formatEur, parseNumber: parseNumber };
 })();

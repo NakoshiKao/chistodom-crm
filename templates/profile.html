@@ -26,6 +26,15 @@
     {% endif %}
   </section>
 
+  <section class="card stack" id="app">
+    <h2>{{ t('pwa.title') }}</h2>
+    <p class="small">{{ t('pwa.why') }}</p>
+    <p class="small" data-pwa-installed hidden>✓ {{ t('pwa.installed') }}</p>
+    <div data-pwa-install hidden><button type="button" class="btn primary">{{ t('pwa.install') }}</button></div>
+    <div class="small" data-pwa-ios hidden><b>iPhone:</b> {{ t('pwa.ios') }}</div>
+    <div class="small" data-pwa-manual>{{ t('pwa.manual') }}</div>
+  </section>
+
   <form method="post" action="{{ url_for('profile.password') }}" class="card stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2>{{ t('profile.password') }}</h2>

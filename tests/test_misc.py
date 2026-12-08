@@ -167,3 +167,23 @@ def test_all_used_keys_exist():
         used |= {"form.err_" + c for c in re.findall(r"""PhotoError\(\s*['"]([a-z_]+)['"]""", text)}
     missing = sorted(k for k in used if k not in de)
     assert not missing, missing
+
+
+def test_pwa_files_public(app):
+    client = app.test_client()
+    m = client.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.mimetype == "application/manifest+json"
+    data = m.get_json()
+    assert data["display"] == "standalone" and data["start_url"].startswith("/")
+    assert {i["purpose"] for i in data["icons"]} == {"any", "maskable"}
+    for icon in data["icons"]:
+        assert client.get(icon["src"]).status_code == 200, icon["src"]
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and sw.mimetype == "application/javascript"
+    assert "no-cache" in sw.headers["Cache-Control"]
+    assert client.get("/static/offline.html").status_code == 200
+
+
+def test_pages_link_manifest(manager):
+    page = manager.get("/board").get_data(as_text=True)
+    assert 'rel="manifest"' in page and "apple-touch-icon" in page
