@@ -34,6 +34,7 @@ def create_app(overrides: dict | None = None) -> Flask:
         clients,
         dashboard,
         importer,
+        invoices,
         leads,
         main,
         master,
@@ -45,7 +46,7 @@ def create_app(overrides: dict | None = None) -> Flask:
         users,
     )
     for module in (auth, main, leads, clients, schedule, master, services, users, settings,
-                   dashboard, public, importer, profile):
+                   dashboard, public, importer, profile, invoices):
         app.register_blueprint(module.bp)
 
     app.before_request(auth.load_user)

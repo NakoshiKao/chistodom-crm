@@ -68,9 +68,39 @@ def index():
             flash_t("msg.saved")
         return redirect(url_for("settings.index"))
     base = current_app.config["BASE_URL"]
-    return render_template("admin/settings.html", s=S.all_(db), base_url=base,
+    from app.logic.invoices import is_placeholder
+    return render_template("admin/settings.html", s=S.all_(db), base_url=base, company_placeholder=is_placeholder(db),
                            bot_configured=bool(current_app.config["TELEGRAM_BOT_TOKEN"]),
                            group_code=request.args.get("group_code"))
+
+
+COMPANY_TEXT = ("co_name", "co_owner", "co_street", "co_city", "co_phone", "co_email", "co_tax_no", "co_vat_id",
+                "co_bank", "co_iban", "co_bic")
+
+
+@bp.route("/settings/company", methods=["POST"])
+@require("admin")
+def company():
+    """Firmendaten и параметры счетов. Уже выставленные счета не меняются — у них свой снимок."""
+    db = get_db()
+    values = {k: " ".join((request.form.get(k) or "").split())[:120] for k in COMPANY_TEXT}
+    try:
+        vat = int(request.form.get("inv_vat_rate") or 19)
+        days = int(request.form.get("inv_payment_days") or 14)
+    except ValueError:
+        vat = days = -1
+    if not values["co_name"] or not 0 <= vat <= 30 or not 0 <= days <= 90:
+        flash_t("err.bad_number" if values["co_name"] else "err.name_required", "error")
+        return redirect(url_for("settings.index") + "#company")
+    with transaction(db):
+        for k, v in values.items():
+            S.set_(db, k, v)
+        S.set_(db, "inv_small_business", "1" if request.form.get("inv_small_business") else "0")
+        S.set_(db, "inv_vat_rate", vat)
+        S.set_(db, "inv_payment_days", days)
+        S.set_(db, "inv_note", (request.form.get("inv_note") or "").strip()[:500])
+    flash_t("msg.saved")
+    return redirect(url_for("settings.index") + "#company")
 
 
 @bp.route("/settings/telegram-group", methods=["POST"])

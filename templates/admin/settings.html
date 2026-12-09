@@ -41,6 +41,25 @@
     <div><button class="btn primary">{{ t('common.save') }}</button></div>
   </form>
 
+  <form method="post" action="{{ url_for('settings.company') }}" class="card stack" id="company">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>{{ t('settings.company') }}</h2>
+    {% if company_placeholder %}<div class="flash flash-info">{{ t('inv.placeholder_warning') }}</div>{% endif %}
+    <p class="muted small">{{ t('settings.company_hint') }}</p>
+    <div class="row-2">
+      {% for key in ('co_name', 'co_owner', 'co_street', 'co_city', 'co_phone', 'co_email', 'co_tax_no', 'co_vat_id', 'co_bank', 'co_iban', 'co_bic') %}
+      <label class="field">{{ t('settings.' + key) }}<input type="text" name="{{ key }}" maxlength="120" value="{{ s[key] }}"{% if key == 'co_name' %} required{% endif %}></label>
+      {% endfor %}
+    </div>
+    <label class="check"><input type="checkbox" name="inv_small_business" value="1"{{ ' checked' if s.inv_small_business == '1' }}> <span>{{ t('settings.inv_small_business') }}</span></label>
+    <div class="row-2">
+      <label class="field">{{ t('settings.inv_vat_rate') }}<input type="number" name="inv_vat_rate" min="0" max="30" value="{{ s.inv_vat_rate }}"></label>
+      <label class="field">{{ t('settings.inv_payment_days') }}<input type="number" name="inv_payment_days" min="0" max="90" value="{{ s.inv_payment_days }}"></label>
+    </div>
+    <label class="field">{{ t('settings.inv_note') }}<textarea name="inv_note" rows="2" maxlength="500">{{ s.inv_note }}</textarea></label>
+    <div><button class="btn primary">{{ t('common.save') }}</button> <a class="btn ghost" href="{{ url_for('invoices.index') }}">{{ t('inv.list_title') }}</a></div>
+  </form>
+
   <section class="card stack">
     <h2>{{ t('settings.import') }}</h2>
     <p class="small">{{ t('settings.import_hint') }}</p>

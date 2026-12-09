@@ -11,3 +11,4 @@ openpyxl==3.1.*
 qrcode==8.*
 tzdata
 gunicorn==23.*; sys_platform != "win32"
+fpdf2==2.8.*

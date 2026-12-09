@@ -332,6 +332,8 @@ def detail(lead_id):
     totals = money.calc_total([(r["quantity"], r["price_cents"]) for r in lines], lead["discount_pct"])
     sched_local = local(lead["scheduled_at"])
     before_reject = L.status_before_reject(db, lead_id) if lead["status"] == "rejected" else None
+    from app.logic.invoices import is_placeholder
+    from app.views.invoices import lead_invoices
     return render_template(
         "leads/detail.html", lead=lead, lines=lines, totals=totals,
         history=audit.timeline(L.history(db, lead_id), audit.for_lead(db, lead_id)),
@@ -343,6 +345,7 @@ def detail(lead_id):
         before_reject=before_reject, flow=statuses.FLOW, today=today_local(),
         contacts=L.contacts(db, lead_id), channels=L.CONTACT_CHANNELS, managers=L.managers(db),
         job_photos=P.job_photos(db, lead_id), can_upload=lead["status"] in ("scheduled", "done", "paid"),
+        invoices=lead_invoices(db, lead_id), invoice_placeholder=is_placeholder(db),
         client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
 
 

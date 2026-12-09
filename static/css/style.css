@@ -184,6 +184,12 @@ input[type=file] { font-size: .9rem; }
 .drag-label { display: block; margin-top: 2px; font-weight: 700; font-size: .78rem; color: var(--link); background: var(--card); border: 1px solid var(--accent-line); border-radius: 4px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drop-target { background: var(--drop-bg); outline: 2px dashed var(--accent-line); outline-offset: -2px; }
 body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-select: none; }
+/* Счета */
+.inv-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; padding: .45rem 0; }
+.inv-row .money { margin-left: auto; font-weight: 600; }
+.inv-off b, .inv-off .money, tr.inv-off td:nth-child(5) { text-decoration: line-through; color: var(--muted); }
+.inv-storno summary { cursor: pointer; color: var(--muted); }
+.inv-storno form { margin-top: .5rem; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;

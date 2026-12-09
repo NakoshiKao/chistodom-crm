@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ t('nav.leads') }} <span class="muted">({{ total }})</span></h1>
-  <div class="actions"><a class="btn primary" href="{{ url_for('leads.new') }}">+ {{ t('leads.new') }}</a></div>
+  <div class="actions"><a class="btn" href="{{ url_for('invoices.index') }}">{{ t('inv.list_title') }}</a> <a class="btn primary" href="{{ url_for('leads.new') }}">+ {{ t('leads.new') }}</a></div>
 </div>
 
 <form method="get" class="filters card">

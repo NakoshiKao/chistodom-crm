@@ -252,6 +252,45 @@
   {% include "_job_photos.html" %}
   {% endif %}
 
+  {# ---------- Счета ---------- #}
+  {% if lead.status in ('done', 'paid') or invoices %}
+  {% set active_inv = invoices|selectattr('kind', 'equalto', 'invoice')|selectattr('cancelled_by', 'none')|list %}
+  <section class="card stack" id="invoices">
+    <h2>{{ t('inv.title') }}</h2>
+    {% if invoices %}
+    <ul class="list inv-list">
+      {% for inv in invoices %}
+      <li class="inv-row{{ ' inv-off' if inv.cancelled_by }}">
+        <a href="{{ url_for('invoices.pdf', invoice_id=inv.id) }}" target="_blank" rel="noopener"><b>{{ t('inv.kind_' + inv.kind) }} {{ inv.number }}</b></a>
+        <span class="muted small">{{ inv.issued_local.strftime('%d.%m.%Y') }} · {{ inv.issued_by_name or '—' }}</span>
+        <span class="money">{{ eur(inv.total_cents) }}</span>
+        {% if inv.cancelled_by %}<span class="tag danger">{{ t('inv.cancelled_tag') }}</span>{% endif %}
+        <a class="small" href="{{ url_for('invoices.pdf', invoice_id=inv.id, download=1) }}">{{ t('inv.download') }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if active_inv %}
+      <details class="inv-storno">
+        <summary class="small">{{ t('inv.storno') }} {{ active_inv[0].number }} …</summary>
+        <form method="post" action="{{ url_for('invoices.storno', invoice_id=active_inv[0].id) }}" class="stack" data-confirm="{{ t('inv.storno_confirm', number=active_inv[0].number) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p class="muted small">{{ t('inv.storno_hint') }}</p>
+          <label class="field">{{ t('inv.storno_reason') }}<input type="text" name="reason" maxlength="300" required></label>
+          <div><button class="btn danger">{{ t('inv.storno_submit') }}</button></div>
+        </form>
+      </details>
+    {% elif lead.status in ('done', 'paid') and not lead.anonymized_at %}
+      {% if invoice_placeholder %}<p class="flash flash-info small">{{ t('inv.placeholder_warning') }}</p>{% endif %}
+      <form method="post" action="{{ url_for('invoices.issue', lead_id=lead.id) }}" data-confirm="{{ t('inv.issue_confirm') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn primary">{{ t('inv.issue') }}</button>
+        <span class="muted small">{{ t('inv.issue_hint') }}</span>
+      </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {# ---------- Контакты с клиентом ---------- #}
   <section class="card stack" id="contacts">
     <h2>{{ t('contact.title') }}</h2>

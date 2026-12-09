@@ -14,6 +14,22 @@ DEFAULTS = {
     "sig_payment_days": "3",        # Erledigt: «Zahlung offen» больше N дней
     "repeat_after_months": "12",    # «Пора напомнить»: месяцев после оплаты
     "route_start": "",              # «Маршрут на день»: откуда выезжают (пусто — от того места, где телефон)
+    # Firmendaten для счетов. Пока это заглушки — на PDF крупно «MUSTER» (app/logic/invoices.py)
+    "co_name": "ChistoDom Reinigungsservice (Muster)",
+    "co_owner": "Inh. Max Mustermann",
+    "co_street": "Musterstraße 1",
+    "co_city": "28195 Bremen",
+    "co_phone": "+49 421 0000000",
+    "co_email": "info@chistodom.example",
+    "co_tax_no": "60/000/00000",
+    "co_vat_id": "",
+    "co_bank": "Musterbank Bremen",
+    "co_iban": "DE00 0000 0000 0000 0000 00",
+    "co_bic": "",
+    "inv_small_business": "0",      # 1 — Kleinunternehmer (§ 19 UStG), без НДС
+    "inv_vat_rate": "19",
+    "inv_payment_days": "14",
+    "inv_note": "Vielen Dank für Ihren Auftrag!",
     "tg_group_chat_id": "",
     "tg_group_title": "",
     "tg_group_lang": "de",

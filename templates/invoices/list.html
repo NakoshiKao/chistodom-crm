@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t('inv.list_title') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t('inv.list_title') }} <span class="muted">{{ year }}</span></h1>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('invoices.export', year=year) }}">{{ t('inv.export') }}</a>
+  </div>
+</div>
+{% if placeholder %}<div class="flash flash-info">{{ t('inv.placeholder_warning') }}</div>{% endif %}
+<nav class="seg-links" aria-label="{{ t('inv.year') }}">
+  {% for y in years %}<a href="{{ url_for('invoices.index', year=y) }}" class="{{ 'active' if y == year }}"{% if y == year %} aria-current="true"{% endif %}>{{ y }}</a>{% endfor %}
+</nav>
+<p class="muted small">{{ t('inv.list_hint') }}</p>
+{% if rows %}
+<div class="table-wrap card flush">
+<table class="data inv-table">
+  <thead><tr><th>{{ t('inv.number') }}</th><th>{{ t('inv.date') }}</th><th>{{ t('field.client') }}</th><th>{{ t('inv.lead') }}</th><th class="num">{{ t('inv.amount') }}</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{{ 'inv-off' if r.cancelled_by }}">
+      <td class="nowrap"><a href="{{ url_for('invoices.pdf', invoice_id=r.id) }}" target="_blank" rel="noopener"><b>{{ r.number }}</b></a>{% if r.kind == 'storno' %} <span class="tag">{{ t('inv.kind_storno') }}</span>{% endif %}</td>
+      <td class="nowrap">{{ r.issued_on[8:10] }}.{{ r.issued_on[5:7] }}.{{ r.issued_on[:4] }}</td>
+      <td>{{ r.buyer_name }}</td>
+      <td><a href="{{ url_for('leads.detail', lead_id=r.lead_id) }}">#{{ r.lead_id }}</a></td>
+      <td class="num nowrap">{{ eur(r.total_cents) }}</td>
+      <td class="small">{% if r.cancelled_number %}<span class="tag danger">{{ t('inv.cancelled_by', number=r.cancelled_number) }}</span>{% elif r.cancels_number %}<span class="muted">{{ t('inv.cancels', number=r.cancels_number) }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th colspan="4">{{ t('inv.year_total') }}</th><th class="num nowrap">{{ eur(total) }}</th><th></th></tr></tfoot>
+</table>
+</div>
+{% else %}
+<div class="card empty-state">{{ t('inv.empty') }}</div>
+{% endif %}
+{% endblock %}
