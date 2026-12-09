@@ -117,6 +117,15 @@ def _register_template_helpers(app):
         from app.domain import wish
         return wish.describe(lead, translate, g.get("lang", DEFAULT_LANG))
 
+    def audit_value(field, value):
+        from app.db import get_db
+        from app.logic import audit
+        return audit.format_value(get_db(), field, value, t, dt, eur)
+
+    def audit_label(field):
+        from app.logic import audit
+        return t(audit.LABELS.get(field, field))
+
     def wish_times():
         from app import settings_store as S
         from app.db import get_db
@@ -125,7 +134,7 @@ def _register_template_helpers(app):
         return wish.time_options(wh.start, wh.end)
 
     app.jinja_env.globals.update(
-        wish_text=wish_text, wish_times=wish_times,
+        wish_text=wish_text, wish_times=wish_times, audit_value=audit_value, audit_label=audit_label,
         t=t, reject_label=reject_label, dt=dt, eur=eur, qty=qty, phone=phones.pretty, js_texts=js_texts,
         cents_input=money.cents_to_input, line_total=money.line_total, LANGS=LANGS,
     )
@@ -161,3 +170,31 @@ def _register_cli(app):
         finally:
             conn.close()
         click.echo("OK")
+
+    @app.cli.command("migrate-down")
+    @click.option("--to", "to", default=None, help="Roll back everything newer than this number, e.g. 003")
+    @click.option("--steps", default=1, show_default=True, help="How many latest migrations to roll back")
+    @click.option("--yes", is_flag=True, help="Do not ask for confirmation")
+    def migrate_down_cmd(to, steps, yes):
+        """Откатить миграции. Перед откатом делается резервная копия базы и фото."""
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(app.root_path).parent))
+        from scripts.backup import make_backup
+
+        path = app.config["DATABASE"]
+        try:
+            plan = db.migrate_down(path, to=to, steps=steps, dry_run=True)
+        except (RuntimeError, ValueError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        if not plan:
+            click.echo("Nothing to roll back")
+            return
+        click.echo("Will roll back: " + ", ".join(plan))
+        if not yes:
+            click.confirm("Continue?", abort=True)
+        archive = make_backup(path, app.config["UPLOAD_DIR"], app.config["BACKUP_DIR"])
+        click.echo(f"Backup: {archive}")
+        done = db.migrate_down(path, to=to, steps=steps)
+        click.echo("Rolled back: " + ", ".join(done))
+        click.echo("Note: starting the CRM with the current code applies them again - deploy the older code first.")

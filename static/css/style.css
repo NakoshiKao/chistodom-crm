@@ -270,6 +270,9 @@ table { border-collapse: collapse; width: 100%; }
 .history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
 .history li { display: flex; flex-wrap: wrap; gap: .15rem .6rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
 .history li:last-child { border-bottom: 0; }
+.history-change > span:nth-child(2) { font-size: .92rem; }
+summary > h2.inline { display: inline; font-size: inherit; margin: 0; }
+details > summary { cursor: pointer; }
 
 /* ---------- Таблицы и фильтры ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin-bottom: 1rem; }

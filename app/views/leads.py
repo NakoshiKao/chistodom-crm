@@ -8,6 +8,7 @@ from app.auth import STAFF, flash_t, require, safe_next
 from app.db import get_db
 from app.domain import phones, statuses, wish
 from app.domain.schedule import default_duration
+from app.logic import audit
 from app.logic import leads as L
 from app.logic.leads import LeadError
 from app.timeutil import local, now_utc, parse_date, range_utc, to_db, today_local
@@ -200,7 +201,8 @@ def detail(lead_id):
     sched_local = local(lead["scheduled_at"])
     before_reject = L.status_before_reject(db, lead_id) if lead["status"] == "rejected" else None
     return render_template(
-        "leads/detail.html", lead=lead, lines=lines, totals=totals, history=L.history(db, lead_id),
+        "leads/detail.html", lead=lead, lines=lines, totals=totals,
+        history=audit.timeline(L.history(db, lead_id), audit.for_lead(db, lead_id)),
         services=db.execute("SELECT * FROM services WHERE is_active = 1 ORDER BY sort, title").fetchall(),
         masters=_masters(db), sources=L.SOURCES, methods=L.METHODS, reject_presets=L.REJECT_PRESETS,
         photos=json.loads(lead["photos"] or "[]"), sched_local=sched_local,
@@ -234,7 +236,7 @@ def change_status(lead_id):
 @require(*STAFF)
 def save_details(lead_id):
     try:
-        L.update_details(get_db(), lead_id, request.form.to_dict())
+        L.update_details(get_db(), lead_id, request.form.to_dict(), user_id=g.user["id"])
         flash_t("msg.saved")
     except LeadError as exc:
         fail(exc)
@@ -260,7 +262,7 @@ def save_services(lead_id):
     except ValueError:
         discount = -1
     try:
-        L.set_services(get_db(), lead_id, lines, discount)
+        L.set_services(get_db(), lead_id, lines, discount, user_id=g.user["id"])
         flash_t("msg.saved")
     except LeadError as exc:
         fail(exc)
@@ -282,7 +284,7 @@ def save_schedule(lead_id):
 @require(*STAFF)
 def save_payment(lead_id):
     try:
-        L.set_payment(get_db(), lead_id, request.form.to_dict())
+        L.set_payment(get_db(), lead_id, request.form.to_dict(), user_id=g.user["id"])
         flash_t("msg.saved")
     except LeadError as exc:
         fail(exc)

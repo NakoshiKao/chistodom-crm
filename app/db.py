@@ -7,6 +7,7 @@ from pathlib import Path
 from flask import current_app, g
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+DOWN_DIR = MIGRATIONS_DIR / "down"           # файлы отката: то же имя, что у миграции
 _MIGRATION_NAME = re.compile(r"^\d{3}_[a-z0-9_]+\.sql$")
 
 
@@ -58,6 +59,42 @@ def migrate(path) -> list[str]:
             )
             applied.append(file.name)
         return applied
+    finally:
+        conn.close()
+
+
+def _migration_number(name: str) -> int:
+    return int(name[:3])
+
+
+def migrate_down(path, to: str | None = None, steps: int = 1, dry_run: bool = False) -> list[str]:
+    """Откатывает применённые миграции файлами migrations/down/<то же имя>.sql, от новых к старым.
+
+    to="003" — откатить всё, что новее 003; иначе откатить последние steps штук.
+    Если для какой-то из них нет файла отката, не трогает ничего. Возвращает список откатанных
+    (при dry_run — список того, что было бы откатано).
+    """
+    conn = connect(path)
+    try:
+        applied = [r["name"] for r in conn.execute("SELECT name FROM schema_migrations")]
+        applied.sort(key=_migration_number, reverse=True)
+        if to is not None:
+            limit = int(to)
+            plan = [n for n in applied if _migration_number(n) > limit]
+        else:
+            plan = applied[:max(steps, 0)]
+        missing = [n for n in plan if not (DOWN_DIR / n).exists()]
+        if missing:
+            raise RuntimeError("No down file for: " + ", ".join(missing))
+        if dry_run:
+            return plan
+        for name in plan:
+            sql = (DOWN_DIR / name).read_text(encoding="utf-8")
+            conn.executescript(
+                "BEGIN;\n" + sql +
+                f"\nDELETE FROM schema_migrations WHERE name = '{name}';\nCOMMIT;"
+            )
+        return plan
     finally:
         conn.close()
 

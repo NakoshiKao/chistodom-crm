@@ -245,12 +245,20 @@
     <h2>{{ t('lead.history') }}</h2>
     <ol class="history">
       {% for h in history %}
+        {% if h.kind == 'change' %}
+        <li class="history-change">
+          <span class="muted small">{{ dt(h.changed_at) }}</span>
+          <span>{{ audit_label(h.field) }}: <span class="muted">{{ audit_value(h.field, h.old_value) }}</span> → <b>{{ audit_value(h.field, h.new_value) }}</b></span>
+          <span class="muted small">{{ h.user_name or t('lead.system') }}</span>
+        </li>
+        {% else %}
         <li>
           <span class="muted small">{{ dt(h.changed_at) }}</span>
           <span>{% if h.from_status %}{{ t('status.' + h.from_status) }} → {% endif %}<b>{{ t('status.' + h.to_status) }}</b></span>
           <span class="muted small">{{ h.user_name or t('lead.system') }}</span>
           {% if h.comment %}<span class="small">{{ reject_label(h.comment) }}</span>{% endif %}
         </li>
+        {% endif %}
       {% endfor %}
     </ol>
   </section>

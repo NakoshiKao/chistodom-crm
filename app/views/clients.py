@@ -1,9 +1,10 @@
 """Клиенты: список с поиском, карточка со всеми заявками, обезличивание (DSGVO)."""
-from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
 
 from app.auth import STAFF, flash_t, require
 from app.db import get_db
 from app.domain import phones
+from app.logic import audit
 from app.logic import clients as C
 from app.logic import leads as L
 from app.views.common import int_arg, tr
@@ -68,7 +69,8 @@ def detail(client_id):
     values = dict(client)
     values["phone"] = phones.pretty(client["phone"])
     return render_template("clients/detail.html", client=client, leads=leads, paid_sum=paid_sum, open_sum=open_sum,
-                           values=values, summary=L.services_summary(db, [r["id"] for r in leads]))
+                           values=values, summary=L.services_summary(db, [r["id"] for r in leads]),
+                           changes=audit.for_client(db, client_id))
 
 
 @bp.route("/clients/<int:client_id>/edit", methods=["POST"])
@@ -79,7 +81,7 @@ def edit(client_id):
     if client is None or client["anonymized_at"]:
         abort(404)
     try:
-        C.save_client(db, request.form.to_dict(), client_id)
+        C.save_client(db, request.form.to_dict(), client_id, user_id=g.user["id"])
         flash_t("msg.saved")
     except C.ClientError as exc:
         flash_t("err." + exc.code, "error")

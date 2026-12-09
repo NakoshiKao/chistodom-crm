@@ -3,6 +3,7 @@ import json
 
 from app.db import transaction
 from app.domain import phones
+from app.logic import audit
 from app.logic.photos import delete_photos
 from app.timeutil import now_db
 
@@ -34,7 +35,7 @@ def clean_fields(data: dict) -> dict:
     }
 
 
-def save_client(conn, data: dict, client_id: int | None = None) -> int:
+def save_client(conn, data: dict, client_id: int | None = None, user_id: int | None = None) -> int:
     fields = clean_fields(data)
     other = conn.execute("SELECT id FROM clients WHERE phone = ? AND id != ?",
                          (fields["phone"], client_id or 0)).fetchone()
@@ -42,8 +43,12 @@ def save_client(conn, data: dict, client_id: int | None = None) -> int:
         raise ClientError("phone_taken")
     if client_id:
         cols = ", ".join(f"{k} = ?" for k in fields)
-        conn.execute(f"UPDATE clients SET {cols} WHERE id = ? AND anonymized_at IS NULL",
-                     (*fields.values(), client_id))
+        with transaction(conn):
+            old = conn.execute("SELECT * FROM clients WHERE id = ? AND anonymized_at IS NULL", (client_id,)).fetchone()
+            if old is None:
+                raise ClientError("not_found")
+            conn.execute(f"UPDATE clients SET {cols} WHERE id = ?", (*fields.values(), client_id))
+            audit.record(conn, user_id=user_id, old=old, new=fields, fields=audit.CLIENT_FIELDS, client_id=client_id)
         return client_id
     cur = conn.execute(
         f"INSERT INTO clients({', '.join(fields)}, created_at) VALUES ({', '.join('?' * len(fields))}, ?)",
@@ -70,5 +75,6 @@ def anonymize(conn, client_id: int, upload_dir) -> None:
         conn.execute(
             "UPDATE status_history SET comment = NULL WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?) "
             "AND to_status != 'rejected'", (client_id,))
+        audit.forget_client(conn, client_id)
     # Отправленные сообщения Telegram worker сам стирает из outbox через 7 дней.
     delete_photos(upload_dir, photos)

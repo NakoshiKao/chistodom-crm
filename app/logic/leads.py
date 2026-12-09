@@ -7,6 +7,7 @@ from app.db import transaction
 from app.domain import money, statuses, wish
 from app.domain.schedule import conflicts as slots_conflict
 from app.domain.schedule import default_duration
+from app.logic import audit
 from app.timeutil import from_db, local_to_utc, now_db, parse_date, parse_time, to_db
 
 SOURCES = ("website", "phone", "whatsapp", "telegram", "referral")
@@ -132,10 +133,10 @@ def recalc_total(conn, lead_id: int) -> int:
     return total
 
 
-def set_services(conn, lead_id: int, lines, discount_pct: int) -> int:
+def set_services(conn, lead_id: int, lines, discount_pct: int, user_id: int | None = None) -> int:
     """lines: [(line_id|None, service_id, quantity)]. Цена существующей строки сохраняется,
     новая строка берёт текущую цену услуги."""
-    lead = conn.execute("SELECT status FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    lead = conn.execute("SELECT status, total_cents, discount_pct FROM leads WHERE id = ?", (lead_id,)).fetchone()
     if lead is None:
         raise LeadError("not_found")
     if lead["status"] == "paid":
@@ -161,7 +162,10 @@ def set_services(conn, lead_id: int, lines, discount_pct: int) -> int:
             conn.execute("INSERT INTO lead_services(lead_id, service_id, quantity, price_cents) VALUES (?, ?, ?, ?)",
                          (lead_id, svc["id"], qty, price))
         conn.execute("UPDATE leads SET discount_pct = ? WHERE id = ?", (int(discount_pct), lead_id))
-        return recalc_total(conn, lead_id)
+        total = recalc_total(conn, lead_id)
+        audit.record(conn, user_id=user_id, old=lead, lead_id=lead_id, fields=("discount_pct", "total_cents"),
+                     new={"discount_pct": int(discount_pct), "total_cents": total})
+        return total
 
 
 # ---------- расписание ----------
@@ -290,6 +294,7 @@ def change_status(conn, lead_id: int, target: str, user, data: dict | None = Non
 
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
+        audit.record(conn, user_id=user["id"], old=lead, new=updates, fields=audit.LEAD_FIELDS, lead_id=lead_id)
         comment = data.get("history_comment")
         for frm, to in steps:
             conn.execute(
@@ -305,7 +310,7 @@ def change_status(conn, lead_id: int, target: str, user, data: dict | None = Non
 
 def reschedule(conn, lead_id: int, user, data: dict) -> dict:
     """Назначить или перенести выезд. Для новой заявки это переход в «Выезд назначен»."""
-    lead = conn.execute("SELECT status, master_id FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    lead = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
     if lead is None:
         raise LeadError("not_found")
     if lead["status"] in ("new", "contacted"):
@@ -320,14 +325,15 @@ def reschedule(conn, lead_id: int, user, data: dict) -> dict:
         updates["updated_at"] = now_db()
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
+        audit.record(conn, user_id=user["id"], old=lead, new=updates, fields=audit.LEAD_FIELDS, lead_id=lead_id)
         master_id = updates["master_id"]
         notify.to_user(conn, master_id, messages.assigned(conn, lead_id, _master_lang(conn, master_id),
                                                           changed=master_id == lead["master_id"]))
     return {"status": "scheduled"}
 
 
-def update_details(conn, lead_id: int, data: dict) -> None:
-    lead = conn.execute("SELECT id FROM leads WHERE id = ?", (lead_id,)).fetchone()
+def update_details(conn, lead_id: int, data: dict, user_id: int | None = None) -> None:
+    lead = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
     if lead is None:
         raise LeadError("not_found")
     source = data.get("source")
@@ -337,18 +343,21 @@ def update_details(conn, lead_id: int, data: dict) -> None:
         w = wish.parse(data)           # менеджер может оставить и прошедшие даты
     except wish.WishError as exc:
         raise LeadError(exc.code) from None
-    conn.execute(
-        "UPDATE leads SET source = ?, address = ?, postal_code = ?, preferred_date = ?, preferred_date_to = ?, "
-        "preferred_time_from = ?, preferred_time_to = ?, comment = ?, updated_at = ? WHERE id = ?",
-        ((source), (data.get("address") or "").strip()[:300] or None,
-         (data.get("postal_code") or "").strip()[:60] or None,
-         w["preferred_date"], w["preferred_date_to"], w["preferred_time_from"], w["preferred_time_to"],
-         (data.get("comment") or "").strip()[:4000] or None, now_db(), lead_id))
+    place = {"address": (data.get("address") or "").strip()[:300] or None,
+             "postal_code": (data.get("postal_code") or "").strip()[:60] or None}
+    with transaction(conn):
+        conn.execute(
+            "UPDATE leads SET source = ?, address = ?, postal_code = ?, preferred_date = ?, preferred_date_to = ?, "
+            "preferred_time_from = ?, preferred_time_to = ?, comment = ?, updated_at = ? WHERE id = ?",
+            (source, place["address"], place["postal_code"],
+             w["preferred_date"], w["preferred_date_to"], w["preferred_time_from"], w["preferred_time_to"],
+             (data.get("comment") or "").strip()[:4000] or None, now_db(), lead_id))
+        audit.record(conn, user_id=user_id, old=lead, new=place, fields=audit.LEAD_FIELDS, lead_id=lead_id)
 
 
-def set_payment(conn, lead_id: int, data: dict) -> None:
+def set_payment(conn, lead_id: int, data: dict, user_id: int | None = None) -> None:
     """Менеджер правит фактическую сумму и способ оплаты (до статуса «Оплачена»)."""
-    lead = conn.execute("SELECT status FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    lead = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
     if lead is None:
         raise LeadError("not_found")
     if lead["status"] == "paid":
@@ -358,7 +367,9 @@ def set_payment(conn, lead_id: int, data: dict) -> None:
         return
     updates["updated_at"] = now_db()
     cols = ", ".join(f"{k} = ?" for k in updates)
-    conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
+    with transaction(conn):
+        conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
+        audit.record(conn, user_id=user_id, old=lead, new=updates, fields=audit.LEAD_FIELDS, lead_id=lead_id)
 
 
 def reject_reason_label(reason: str | None, t) -> str:

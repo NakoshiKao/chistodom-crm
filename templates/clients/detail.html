@@ -48,6 +48,22 @@
       </form>
       <p class="muted small">{{ t('client.since') }} {{ dt(client.created_at, '%d.%m.%Y') }}</p>
     </section>
+    {% if changes %}
+    <section class="card">
+      <details>
+        <summary><h2 class="inline">{{ t('audit.changes') }} ({{ changes|length }})</h2></summary>
+        <ol class="history">
+          {% for h in changes %}
+          <li class="history-change">
+            <span class="muted small">{{ dt(h.changed_at) }}</span>
+            <span>{{ audit_label(h.field) }}: <span class="muted">{{ audit_value(h.field, h.old_value) }}</span> → <b>{{ audit_value(h.field, h.new_value) }}</b></span>
+            <span class="muted small">{{ h.user_name or t('lead.system') }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+      </details>
+    </section>
+    {% endif %}
     {% if g.user.role == 'admin' %}
     <section class="card danger-zone">
       <h2>{{ t('client.dsgvo_title') }}</h2>
