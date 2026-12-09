@@ -68,8 +68,8 @@
   <section class="card stack">
     <h2>{{ t('settings.embed') }}</h2>
     <p class="small">{{ t('settings.embed_hint') }}</p>
-    <p><a href="{{ url_for('public.form') }}" target="_blank" rel="noopener">{{ base_url }}/zayavka</a></p>
-    <textarea class="code" rows="7" readonly>&lt;iframe id="chistodom-form" src="{{ base_url }}/zayavka?embed=1" title="Anfrage" loading="lazy" style="width:100%;max-width:640px;height:1150px;border:0"&gt;&lt;/iframe&gt;
+    <p><a href="{{ url_for('public.form') }}" target="_blank" rel="noopener">{{ base_url }}/anfrage</a></p>
+    <textarea class="code" rows="7" readonly>&lt;iframe id="chistodom-form" src="{{ base_url }}/anfrage?embed=1" title="Anfrage" loading="lazy" style="width:100%;max-width:640px;height:1150px;border:0"&gt;&lt;/iframe&gt;
 &lt;script&gt;window.addEventListener("message",function(e){if(e.origin!=="{{ base_url }}")return;if(e.data&&e.data.chistodomHeight){document.getElementById("chistodom-form").style.height=e.data.chistodomHeight+"px";}});&lt;/script&gt;</textarea>
   </section>
 </div>

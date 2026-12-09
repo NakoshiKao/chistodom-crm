@@ -1,4 +1,4 @@
-"""Публичная форма /zayavka: заявка, привязка к клиенту, антиспам, фото, уведомление в группу."""
+"""Публичная форма /anfrage: заявка, привязка к клиенту, антиспам, фото, уведомление в группу."""
 import io
 import json
 import re
@@ -9,7 +9,7 @@ from tests.conftest import make_lead
 
 
 def token(client):
-    page = client.get("/zayavka").get_data(as_text=True)
+    page = client.get("/anfrage").get_data(as_text=True)
     return re.search(r'name="token" value="([^"]+)"', page).group(1)
 
 
@@ -17,13 +17,13 @@ def submit(client, app, **over):
     data = {"token": token(client), "name": "Lena Lang", "phone": "0176 5550001", "postal_code": "28203",
             "services": [str(app.svc["sofa"]), str(app.svc["carpet"])], "comment": "Katze", "consent": "1"}
     data.update(over)
-    return client.post("/zayavka", data=data, content_type="multipart/form-data")
+    return client.post("/anfrage", data=data, content_type="multipart/form-data")
 
 
 def test_form_creates_lead_and_notifies_group(app, db):
     c = app.test_client()
     r = submit(c, app)
-    assert r.status_code == 302 and "/zayavka/danke" in r.headers["Location"]
+    assert r.status_code == 302 and "/anfrage/danke" in r.headers["Location"]
     lead = db.execute("SELECT * FROM leads").fetchone()
     assert lead["source"] == "website" and lead["status"] == "new" and lead["postal_code"] == "28203"
     assert db.execute("SELECT COUNT(*) FROM lead_services WHERE lead_id = ?", (lead["id"],)).fetchone()[0] == 2
@@ -35,7 +35,7 @@ def test_form_creates_lead_and_notifies_group(app, db):
 
 
 def test_thanks_text(app):
-    page = app.test_client().get("/zayavka/danke?lang=ru").get_data(as_text=True)
+    page = app.test_client().get("/anfrage/danke?lang=ru").get_data(as_text=True)
     assert "Спасибо, перезвоним в течение 15 минут" in page
 
 
@@ -117,7 +117,16 @@ def test_photo_limits(app, db):
 
 def test_embed_and_languages(app):
     c = app.test_client()
-    page = c.get("/zayavka?embed=1&lang=ru").get_data(as_text=True)
+    page = c.get("/anfrage?embed=1&lang=ru").get_data(as_text=True)
     assert "Заявка на химчистку" in page and 'name="embed" value="1"' in page
-    page = c.get("/zayavka", headers={"Accept-Language": "de-DE,de;q=0.9"}).get_data(as_text=True)
+    page = c.get("/anfrage", headers={"Accept-Language": "de-DE,de;q=0.9"}).get_data(as_text=True)
     assert "Reinigung anfragen" in page
+
+
+def test_old_form_address_redirects(app, db):
+    c = app.test_client()
+    r = c.get("/zayavka?embed=1&lang=ru")
+    assert r.status_code == 301 and r.headers["Location"].endswith("/anfrage?embed=1&lang=ru")
+    assert c.get("/zayavka/danke?lang=de").headers["Location"].endswith("/anfrage/danke?lang=de")
+    r = c.post("/zayavka", data={})
+    assert r.status_code == 308 and r.headers["Location"].endswith("/anfrage")     # POST не теряется

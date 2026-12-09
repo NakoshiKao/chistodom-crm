@@ -113,7 +113,7 @@ def test_services_crud(app, db, admin):
                                                "duration_min": "20"})   # без is_active → отключена
     row = db.execute("SELECT * FROM services WHERE id = ?", (row["id"],)).fetchone()
     assert row["price_cents"] == 3500 and row["is_active"] == 0
-    assert "Autositz" not in app.test_client().get("/zayavka").get_data(as_text=True)
+    assert "Autositz" not in app.test_client().get("/anfrage").get_data(as_text=True)
 
 
 def test_users_admin(app, db, admin):
@@ -140,7 +140,7 @@ def test_settings_save(app, db, admin):
     s = dict(db.execute("SELECT key, value FROM settings").fetchall())
     assert s["work_days"] == "1,2,3" and s["travel_buffer_min"] == "15" and s["tg_group_lang"] == "ru"
     page = admin.get("/settings").get_data(as_text=True)
-    assert "zayavka?embed=1" in page
+    assert "anfrage?embed=1" in page
 
 
 # ---------- переводы ----------

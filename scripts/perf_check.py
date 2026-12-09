@@ -33,7 +33,7 @@ def main():
                     "/leads?status=paid&source=website", f"/leads/{lead_id}", "/leads/new", "/clients",
                     "/clients?q=schmidt", f"/clients/{client_id}", "/schedule", "/schedule?view=week"],
         "master": ["/my"] + ([f"/my/lead/{master_lead[0]}"] if master_lead else []),
-        None: ["/zayavka", "/login"],
+        None: ["/anfrage", "/login"],
     }
     print(f"Заявок в базе: {n_leads}")
     worst = 0.0

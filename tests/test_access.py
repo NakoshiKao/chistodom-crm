@@ -84,14 +84,14 @@ def test_csrf_enforced(tmp_path):
     c = app.test_client()
     assert c.post("/login", data={"email": "a@t.de", "password": PW}).status_code == 400
     # Публичная форма CSRF-cookie не требует (работает в iframe), у неё свой токен
-    assert c.post("/zayavka", data={}).status_code == 400
+    assert c.post("/anfrage", data={}).status_code == 400
 
 
 def test_security_headers(app, admin):
     r = admin.get("/leads/board")
     assert r.headers["X-Frame-Options"] == "DENY"
     assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
-    r = app.test_client().get("/zayavka?embed=1")
+    r = app.test_client().get("/anfrage?embed=1")
     assert "X-Frame-Options" not in r.headers
     assert "frame-ancestors *" in r.headers["Content-Security-Policy"]
 

@@ -101,7 +101,7 @@ def test_public_form_window_errors(app, db, over, msg):
 
 
 def test_public_form_shows_time_selects_from_work_hours(app):
-    page = app.test_client().get("/zayavka").get_data(as_text=True)
+    page = app.test_client().get("/anfrage").get_data(as_text=True)
     times = re.findall(r'<option value="(\d\d:\d\d)"', page)
     assert times[0] == "08:00" and times[-1] == "20:00" and "15:30" in times
 

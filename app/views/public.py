@@ -1,4 +1,4 @@
-"""Публичная форма заявки /zayavka (отдельная страница и iframe для чужого сайта).
+"""Публичная форма заявки /anfrage (отдельная страница и iframe для чужого сайта).
 
 Защита: honeypot-поле, не больше 3 заявок с одного IP за 10 минут, подписанный токен формы
 (форму нельзя отправить без загрузки страницы или быстрее, чем за 2 секунды).
@@ -60,7 +60,7 @@ def _rate_limited(db, ip) -> bool:
     return n >= current_app.config["FORM_RATE_LIMIT"]
 
 
-@bp.route("/zayavka", methods=["GET", "POST"])
+@bp.route("/anfrage", methods=["GET", "POST"])
 @csrf.exempt
 def form():
     g.embeddable = True
@@ -128,11 +128,26 @@ def form():
     return redirect(url_for("public.thanks", embed=1 if embed else None, lang=g.lang))
 
 
-@bp.route("/zayavka/danke")
+@bp.route("/anfrage/danke")
 def thanks():
     g.embeddable = True
     _form_lang()
     return render_template("public/thanks.html", embed=request.args.get("embed") == "1")
+
+
+# Старый адрес формы (до 09.12.2026): ссылки и iframe, вставленные раньше, продолжают работать.
+# 308 сохраняет POST — форма, открытая до переименования, отправится без ошибки.
+@bp.route("/zayavka", methods=["GET", "POST"])
+@csrf.exempt
+def form_old():
+    qs = request.query_string.decode()
+    return redirect(url_for("public.form") + (f"?{qs}" if qs else ""), 308 if request.method == "POST" else 301)
+
+
+@bp.route("/zayavka/danke")
+def thanks_old():
+    qs = request.query_string.decode()
+    return redirect(url_for("public.thanks") + (f"?{qs}" if qs else ""), 301)
 
 
 @bp.route("/datenschutz")
