@@ -31,6 +31,12 @@ DEFAULTS = {
     "inv_payment_days": "14",
     "inv_note": "Vielen Dank für Ihren Auftrag!",
     "mail_enabled": "0",            # письма клиентам: включает владелец, когда почта настроена
+    # Просьба об отзыве (WhatsApp): ссылка на страницу отзывов и текст. {name} — имя клиента, {link} — ссылка
+    "review_url": "",
+    "review_text_de": "Hallo {name}, vielen Dank für Ihren Auftrag! Wenn Sie mit der Reinigung zufrieden waren, "
+                      "würden wir uns sehr über eine kurze Bewertung freuen: {link} – Herzliche Grüße, Ihr ChistoDom-Team",
+    "review_text_ru": "Здравствуйте, {name}! Спасибо за заказ. Если вам понравилась чистка, будем очень рады "
+                      "короткому отзыву: {link} — С уважением, команда ChistoDom",
     "job_last_client_reminders": "",
     "tg_group_chat_id": "",
     "tg_group_title": "",

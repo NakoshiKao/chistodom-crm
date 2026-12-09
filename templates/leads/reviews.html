@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ t('review.list_title') }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('leads.board') }}">← {{ t('nav.board') }}</a>
+<div class="page-head">
+  <h1>{{ t('review.list_title') }} <span class="muted">({{ rows|length }})</span></h1>
+</div>
+<p class="muted small">{{ t('review.list_hint', n=days) }}</p>
+{% if not has_link %}
+  <div class="flash flash-info">{{ t('review.no_link_hint') }}{% if g.user.role == 'admin' %} <a href="{{ url_for('settings.index') }}#reviews">{{ t('nav.settings') }}</a>{% endif %}</div>
+{% endif %}
+{% if rows %}
+<ul class="list card">
+  {% for r in rows %}
+  <li class="repeat-row">
+    <div class="repeat-main">
+      <a class="client-name" href="{{ url_for('leads.detail', lead_id=r.id) }}#review">{{ r.name }}</a>
+      <span class="muted small">#{{ r.id }} · {{ t('repeat.paid_on', date=card_date(r.paid_at, with_time=False)) }} · {{ eur(r.paid_cents) }}</span>
+    </div>
+    <div class="repeat-actions">
+      {% if has_link and links.get(r.id) %}
+      <a class="btn small primary" href="{{ links[r.id] }}" target="_blank" rel="noopener" data-review="{{ url_for('reviews.ask', lead_id=r.id) }}" data-reload-after aria-label="WhatsApp: {{ r.name }}">{{ icon('chat') }} WhatsApp</a>
+      {% endif %}
+      <form method="post" action="{{ url_for('reviews.ask', lead_id=r.id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="channel" value="other">
+        <input type="hidden" name="back" value="list">
+        <button class="btn small ghost">{{ t('review.mark') }}</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card empty-state">{{ t('review.list_empty') }}</div>
+{% endif %}
+{% endblock %}

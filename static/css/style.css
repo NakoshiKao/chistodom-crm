@@ -195,6 +195,7 @@ form.inline { display: inline; }
 .linklike:hover { text-decoration: underline; }
 .row-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .mail-list li { display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; }
+.review-text { width: 100%; font-size: .9rem; background: var(--subtle); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;

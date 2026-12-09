@@ -157,6 +157,7 @@
         {% endfor %}
       </nav>
       {% if st == 'rejected' %}<a class="small rej-link" href="{{ url_for('leads.rejections', days=(30 if period == '30' else 365 if period == 'all' else 7)) }}">{{ t('rej.link') }} →</a>{% endif %}
+      {% if st == 'paid' %}<a class="small rej-link" href="{{ url_for('reviews.index') }}">{{ t('review.list_link') }} →</a>{% endif %}
     </footer>
     {% endif %}
   </section>

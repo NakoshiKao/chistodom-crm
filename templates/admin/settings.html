@@ -60,6 +60,16 @@
     <div><button class="btn primary">{{ t('common.save') }}</button> <a class="btn ghost" href="{{ url_for('invoices.index') }}">{{ t('inv.list_title') }}</a></div>
   </form>
 
+  <form method="post" action="{{ url_for('settings.reviews') }}" class="card stack" id="reviews">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>{{ t('review.settings_title') }}</h2>
+    <p class="muted small">{{ t('review.settings_hint') }}</p>
+    <label class="field">{{ t('review.url') }}<input type="url" name="review_url" maxlength="300" value="{{ s.review_url }}" placeholder="https://g.page/r/…/review"></label>
+    <label class="field">{{ t('review.text_de') }}<textarea name="review_text_de" rows="3" maxlength="700">{{ s.review_text_de }}</textarea></label>
+    <label class="field">{{ t('review.text_ru') }}<textarea name="review_text_ru" rows="3" maxlength="700">{{ s.review_text_ru }}</textarea></label>
+    <div><button class="btn primary">{{ t('common.save') }}</button> <a class="btn ghost" href="{{ url_for('reviews.index') }}">{{ t('review.list_title') }}</a></div>
+  </form>
+
   <section class="card stack" id="mail">
     <h2>{{ t('mail.settings_title') }}</h2>
     {% if mail_configured %}

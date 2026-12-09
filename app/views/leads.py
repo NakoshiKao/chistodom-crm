@@ -13,6 +13,7 @@ from app.domain.schedule import default_duration
 from app.logic import audit
 from app.logic import leads as L
 from app.logic import photos as P
+from app.logic import reviews as R
 from app.logic.leads import LeadError
 from app.timeutil import local, now_utc, parse_date, range_utc, to_db, today_local
 from app.views.common import fail, form_data, int_arg, tr, wants_json
@@ -348,6 +349,8 @@ def detail(lead_id):
         job_photos=P.job_photos(db, lead_id), can_upload=lead["status"] in ("scheduled", "done", "paid"),
         invoices=lead_invoices(db, lead_id), invoice_placeholder=is_placeholder(db),
         emails=mailer.for_lead(db, lead_id), mail_ready=mailer.ready(db),
+        review_text=R.text_for(db, lead["client_name"], lead["client_lang"]), review_link=bool(S.get(db, "review_url").strip()),
+        review_last=R.last_for_client(db, lead["client_id"]), review_wa=R.whatsapp_link(db, lead_id),
         client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
 
 

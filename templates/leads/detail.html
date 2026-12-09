@@ -297,6 +297,32 @@
   </section>
   {% endif %}
 
+  {# ---------- Просьба об отзыве ---------- #}
+  {% if lead.status in ('done', 'paid') and not lead.anonymized_at %}
+  <section class="card stack" id="review">
+    <h2>{{ t('review.title') }}</h2>
+    {% if review_last %}
+      <p class="small"><span class="tag ok">✓ {{ t('review.asked') }}</span> {{ dt(review_last.created_at) }} · {{ review_last.user_name or '—' }} · {{ t('review.channel_' + review_last.channel) }}{% if review_last.lead_id != lead.id %} · <a href="{{ url_for('leads.detail', lead_id=review_last.lead_id) }}">#{{ review_last.lead_id }}</a>{% endif %}</p>
+    {% endif %}
+    {% if not review_link %}
+      <p class="flash flash-info small">{{ t('review.no_link_hint') }}{% if g.user.role == 'admin' %} <a href="{{ url_for('settings.index') }}#reviews">{{ t('nav.settings') }}</a>{% endif %}</p>
+    {% else %}
+      <textarea class="review-text" id="review-text" rows="3" readonly>{{ review_text }}</textarea>
+      <div class="row-actions">
+        {% if review_wa %}
+        <a class="btn primary" href="{{ review_wa }}" target="_blank" rel="noopener" data-review="{{ url_for('reviews.ask', lead_id=lead.id) }}">{{ t('review.whatsapp') }}</a>
+        {% endif %}
+        <button type="button" class="btn" data-copy="#review-text">{{ t('review.copy') }}</button>
+        <form method="post" action="{{ url_for('reviews.ask', lead_id=lead.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="channel" value="other">
+          <button class="btn ghost">{{ t('review.mark') }}</button>
+        </form>
+      </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {# ---------- Письма клиенту ---------- #}
   {% if emails or (mail_ready and lead.status in ('scheduled', 'done', 'paid')) %}
   <section class="card stack" id="emails">

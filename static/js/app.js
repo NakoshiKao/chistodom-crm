@@ -53,10 +53,42 @@
     return isNaN(n) ? 0 : n;
   }
 
+  // Кнопка «Скопировать»: data-copy="#id" — текст поля попадает в буфер обмена
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-copy]");
+    if (!btn) return;
+    var src = document.querySelector(btn.dataset.copy);
+    if (!src) return;
+    var text = src.value !== undefined ? src.value : src.textContent;
+    var done = function () { toast(t("js.copied")); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, function () { src.select && src.select(); });
+    } else if (src.select) {
+      src.select();
+      try { document.execCommand("copy"); done(); } catch (err) { /* остаётся выделенным — скопируют сами */ }
+    }
+  });
+
   // Подтверждение для форм с data-confirm
   document.addEventListener("submit", function (e) {
     var form = e.target;
     if (form.dataset && form.dataset.confirm && !window.confirm(form.dataset.confirm)) e.preventDefault();
+  });
+
+  // Ссылка «WhatsApp» с просьбой об отзыве: открывается как обычная ссылка, а CRM в фоне отмечает, что попросили
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest && e.target.closest("a[data-review]");
+    if (!link) return;
+    fetch(link.dataset.review, {
+      method: "POST", credentials: "same-origin", keepalive: true,
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRFToken": csrfMeta ? csrfMeta.content : "" },
+      body: JSON.stringify({ channel: "whatsapp" })
+    }).then(function (resp) {
+      return resp.json().catch(function () { return { ok: false }; });
+    }, function () { return { ok: false, message: t("js.network_error") }; }).then(function (res) {
+      if (!res.ok) { toast(res.message || t("js.network_error"), "error"); return; }
+      setTimeout(function () { location.reload(); }, link.hasAttribute("data-reload-after") ? 1200 : 2500);
+    });
   });
 
   // Поле «своя причина» отказа появляется, если выбрано «Другое»

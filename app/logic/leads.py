@@ -33,7 +33,7 @@ REGULAR_SQL = ("EXISTS(SELECT 1 FROM leads p WHERE p.client_id = l.client_id AND
 def get_lead(conn, lead_id: int):
     return conn.execute(
         f"SELECT l.*, {REGULAR_SQL}, c.name AS client_name, c.phone AS client_phone, c.email AS client_email, "
-        "c.address AS client_address, c.postal_code AS client_postal_code, c.anonymized_at, "
+        "c.address AS client_address, c.postal_code AS client_postal_code, c.anonymized_at, c.lang AS client_lang, "
         "u.name AS master_name, mg.name AS manager_name FROM leads l JOIN clients c ON c.id = l.client_id "
         "LEFT JOIN users u ON u.id = l.master_id LEFT JOIN users mg ON mg.id = l.manager_id "
         "WHERE l.id = ?", (lead_id,)).fetchone()

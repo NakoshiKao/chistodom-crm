@@ -105,6 +105,26 @@ def company():
     return redirect(url_for("settings.index") + "#company")
 
 
+@bp.route("/settings/reviews", methods=["POST"])
+@require("admin")
+def reviews():
+    """Ссылка на отзывы (Google и т. п.) и тексты просьбы. В тексте должен быть {link}."""
+    db = get_db()
+    url = (request.form.get("review_url") or "").strip()[:300]
+    texts = {k: " ".join((request.form.get(k) or "").split())[:700] for k in ("review_text_de", "review_text_ru")}
+    if url and not url.startswith("https://"):
+        flash_t("review.err_bad_url", "error")
+    elif any(t and "{link}" not in t for t in texts.values()):
+        flash_t("review.err_no_placeholder", "error")
+    else:
+        with transaction(db):
+            S.set_(db, "review_url", url)
+            for k, v in texts.items():
+                S.set_(db, k, v or S.DEFAULTS[k])
+        flash_t("msg.saved")
+    return redirect(url_for("settings.index") + "#reviews")
+
+
 @bp.route("/settings/mail", methods=["POST"])
 @require("admin")
 def mail():

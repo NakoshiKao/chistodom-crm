@@ -19,10 +19,17 @@ def avatar_color(user_id) -> int:
     return (int(user_id or 0) * 5) % AVATAR_COLORS
 
 
-def wa_url(phone: str | None) -> str:
-    """wa.me открывает чат WhatsApp с номером (в приложении на телефоне, WhatsApp Web на компьютере)."""
+def wa_url(phone: str | None, text: str | None = None) -> str:
+    """wa.me открывает чат WhatsApp с номером (в приложении на телефоне, WhatsApp Web на компьютере).
+    text — готовое сообщение: оно уже стоит в поле ввода, остаётся нажать «Отправить»."""
     digits = "".join(ch for ch in (phone or "") if ch.isdigit())
-    return f"https://wa.me/{digits}" if len(digits) >= 8 else ""
+    if len(digits) < 8:
+        return ""
+    url = f"https://wa.me/{digits}"
+    if text:
+        from urllib.parse import quote
+        url += "?text=" + quote(text, safe="")
+    return url
 
 
 def months_between(earlier: date, later: date) -> int:
