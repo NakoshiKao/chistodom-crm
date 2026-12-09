@@ -8,6 +8,7 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="manifest" href="{{ url_for('main.manifest') }}">
   <meta name="theme-color" content="#2457d6">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -42,6 +43,7 @@
       {% endif %}
     </nav>
     <div class="usermenu">
+      <button type="button" class="icon-btn theme-toggle" data-theme-toggle title="{{ t('theme.toggle') }}" aria-label="{{ t('theme.toggle') }}"><span class="ico-dark" aria-hidden="true">☾</span><span class="ico-light" aria-hidden="true">☀</span></button>
       {% include "_lang.html" %}
       <a class="user-link {{ 'active' if ep.startswith('profile.') }}" href="{{ url_for('profile.index') }}" title="{{ t('nav.profile') }}">{{ g.user.name.split(' ')[0] }}</a>
       <form method="post" action="{{ url_for('auth.logout') }}">

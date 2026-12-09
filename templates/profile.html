@@ -26,6 +26,16 @@
     {% endif %}
   </section>
 
+  <section class="card stack" id="theme">
+    <h2>{{ t('theme.title') }}</h2>
+    <div class="seg" role="radiogroup" aria-label="{{ t('theme.title') }}">
+      {% for v in ('auto', 'light', 'dark') %}
+      <label><input type="radio" name="theme" value="{{ v }}"{{ ' checked' if v == 'auto' }}><span>{{ t('theme.' + v) }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="small muted">{{ t('theme.hint') }}</p>
+  </section>
+
   <section class="card stack" id="app">
     <h2>{{ t('pwa.title') }}</h2>
     <p class="small">{{ t('pwa.why') }}</p>
