@@ -60,7 +60,7 @@ BOARD_SELECT = (
     "l.paid_cents, l.postal_code, l.reminder_sent_at, l.reject_reason, l.paid_at, l.rejected_at, "
     "l.completed_at, l.status_changed_at, l.last_contact_at, l.next_contact_on, "
     "l.address, l.master_id, l.manager_id, "
-    f"{CARD_CENTS_SQL} AS card_cents, "
+    f"{CARD_CENTS_SQL} AS card_cents, {L.REGULAR_SQL}, "
     "c.name AS client_name, c.phone AS client_phone, u.name AS master_name, mg.name AS manager_name "
     "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id "
     "LEFT JOIN users mg ON mg.id = l.manager_id ")
@@ -225,6 +225,26 @@ def table():
                            masters=_masters(db), statuses_all=statuses.ALL, sources=L.SOURCES)
 
 
+REJECT_REPORT_DAYS = (7, 30, 90, 365)
+
+
+@bp.route("/leads/rejections")
+@require(*STAFF)
+def rejections():
+    """Отчёт по отказам: почему теряем заявки и сколько это денег."""
+    from app.logic import dashboard as D
+    today = today_local()
+    d_from, d_to = parse_date(request.args.get("from")), parse_date(request.args.get("to"))
+    days = request.args.get("days", type=int)
+    if d_from and d_to and d_from <= d_to and (d_to - d_from).days <= 3660 and not days:
+        preset = None
+    else:
+        preset = days if days in REJECT_REPORT_DAYS else 30
+        d_from, d_to = today - timedelta(days=preset - 1), today
+    report = D.rejection_report(get_db(), d_from, d_to)
+    return render_template("leads/rejections.html", r=report, preset=preset, presets=REJECT_REPORT_DAYS)
+
+
 @bp.route("/leads/new", methods=["GET", "POST"])
 @require(*STAFF)
 def new():
@@ -253,18 +273,42 @@ def new():
         except wish.WishError as exc:
             errors.append("err." + exc.code)
             wish_fields = {}
+        email = values.get("email", "").strip() or None
+        address = values.get("address", "").strip() or None
+        postal_code = values.get("postal_code", "").strip() or None
+        comment = values.get("comment", "").strip()[:4000] or None
+        choice = values.get("dup_choice", "")
+        by_phone = db.execute("SELECT id FROM clients WHERE phone = ?", (phone,)).fetchone() if phone else None
+        if not errors and by_phone is None and not choice:
+            # телефон новый, но email или имя с индексом совпадают — спросить, тот же ли это клиент
+            dups = L.possible_duplicates(db, phone=phone, email=email, name=name, postal_code=postal_code)
+            if dups:
+                flash_t("dup.title", "info")
+                return render_template("leads/new.html", values=values, services=_services(db), sources=L.SOURCES,
+                                       checked=set(request.form.getlist("services")), client=client, dups=dups)
+        linked = None
+        if not errors and by_phone is None and choice.startswith("link:") and choice[5:].isdigit():
+            linked = db.execute("SELECT * FROM clients WHERE id = ? AND anonymized_at IS NULL",
+                                (int(choice[5:]),)).fetchone()
         if not errors:
-            cid, existed = L.find_or_create_client(
-                db, name=name, phone=phone, email=values.get("email", "").strip() or None,
-                address=values.get("address", "").strip() or None,
-                postal_code=values.get("postal_code", "").strip() or None)
+            if linked is not None:
+                cid, existed = linked["id"], False
+                # номер у клиента один; новый не теряем — он попадает в комментарий заявки
+                note = tr("dup.phone_note", phone=phones.pretty(phone))
+                comment = f"{note}\n{comment}" if comment else note
+            else:
+                cid, existed = L.find_or_create_client(db, name=name, phone=phone, email=email, address=address,
+                                                       postal_code=postal_code)
             services = [(sid, 1) for sid in request.form.getlist("services") if sid.isdigit()]
             lead_id = L.create_lead(
                 db, client_id=cid, source=source, services=services,
-                comment=values.get("comment", "").strip()[:4000] or None,
+                comment=comment,
                 address=values.get("address", "").strip()[:300] or None,
                 postal_code=values.get("postal_code", "").strip()[:60] or None,
                 **wish_fields, user_id=g.user["id"])
+            if linked is not None:
+                L.fill_client_address(db, cid, address, postal_code, g.user["id"], email=email)
+                flash_t("msg.linked_chosen_client", "info")
             if existed:
                 flash_t("msg.linked_existing_client", "info")
             flash_t("msg.lead_created")

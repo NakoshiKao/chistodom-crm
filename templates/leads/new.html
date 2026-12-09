@@ -19,6 +19,21 @@
     </label>
   </div>
   <div class="flash flash-info" id="lookup-hint" hidden></div>
+  {% if dups %}
+  <fieldset class="dup-box" id="dups">
+    <legend>{{ t('dup.title') }}</legend>
+    <p class="small">{{ t('dup.hint') }}</p>
+    <div class="checks">
+      {% for d in dups %}
+      <label class="check tile"><input type="radio" name="dup_choice" value="link:{{ d.id }}"{{ ' checked' if loop.first }}>
+        <span><b>{{ d.name }}</b> · {{ phone(d.phone) }}{% if d.postal_code %} · {{ d.postal_code }}{% endif %}
+          <small>{{ t('dup.reason_' + d.reason) }} · <a href="{{ url_for('clients.detail', client_id=d.id) }}" target="_blank" rel="noopener">{{ t('dup.open') }}</a></small></span>
+      </label>
+      {% endfor %}
+      <label class="check tile"><input type="radio" name="dup_choice" value="new"> <span>{{ t('dup.new_client') }}</span></label>
+    </div>
+  </fieldset>
+  {% endif %}
   <div class="row-2">
     <label class="field">{{ t('field.source') }}
       <select name="source">

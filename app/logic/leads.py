@@ -25,9 +25,14 @@ class LeadError(Exception):
 
 # ---------- чтение ----------
 
+# «Stammkunde»: у клиента уже есть другой оплаченный заказ
+REGULAR_SQL = ("EXISTS(SELECT 1 FROM leads p WHERE p.client_id = l.client_id AND p.status = 'paid' "
+               "AND p.id != l.id) AS regular")
+
+
 def get_lead(conn, lead_id: int):
     return conn.execute(
-        "SELECT l.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email, "
+        f"SELECT l.*, {REGULAR_SQL}, c.name AS client_name, c.phone AS client_phone, c.email AS client_email, "
         "c.address AS client_address, c.postal_code AS client_postal_code, c.anonymized_at, "
         "u.name AS master_name, mg.name AS manager_name FROM leads l JOIN clients c ON c.id = l.client_id "
         "LEFT JOIN users u ON u.id = l.master_id LEFT JOIN users mg ON mg.id = l.manager_id "
@@ -89,6 +94,54 @@ def find_or_create_client(conn, *, name, phone, email=None, address=None, postal
         "INSERT INTO clients(name, name_search, phone, email, address, postal_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (name.strip(), name.strip().casefold(), phone, email or None, address or None, postal_code or None, now_db()))
     return cur.lastrowid, False
+
+
+def _plz5(value) -> str:
+    digits = "".join(ch for ch in (value or "") if ch.isdigit())
+    return digits[:5] if len(digits) >= 5 else ""
+
+
+def possible_duplicates(conn, *, phone=None, email=None, name=None, postal_code=None) -> list[dict]:
+    """Похожие клиенты для новой заявки: тот же email или то же имя с тем же индексом.
+    Клиента с тем же телефоном сюда не включаем — с ним заявка связывается сама."""
+    found: dict[int, dict] = {}
+    skip = conn.execute("SELECT id FROM clients WHERE phone = ?", (phone,)).fetchone() if phone else None
+    skip_id = skip["id"] if skip else 0
+    if email and "@" in email:
+        for r in conn.execute("SELECT id, name, phone, email, postal_code FROM clients "
+                              "WHERE lower(email) = lower(?) AND anonymized_at IS NULL AND id != ?",
+                              (email.strip(), skip_id)):
+            found[r["id"]] = {**dict(r), "reason": "email"}
+    plz = _plz5(postal_code)
+    key = " ".join((name or "").split()).casefold()
+    if key and plz:
+        for r in conn.execute("SELECT id, name, phone, email, postal_code FROM clients "
+                              "WHERE name_search = ? AND anonymized_at IS NULL AND id != ?", (key, skip_id)):
+            if _plz5(r["postal_code"]) == plz and r["id"] not in found:
+                found[r["id"]] = {**dict(r), "reason": "name_plz"}
+    return list(found.values())
+
+
+def fill_client_address(conn, client_id: int, address, postal_code, user_id=None, email=None) -> bool:
+    """Адрес (и email) из заявки переносятся в карточку клиента, только если там пусто.
+    Заполненное в карточке никогда не перезаписывается."""
+    client = conn.execute("SELECT * FROM clients WHERE id = ? AND anonymized_at IS NULL", (client_id,)).fetchone()
+    if client is None:
+        return False
+    new = {}
+    if address and not client["address"]:
+        new["address"] = address
+        if postal_code and not client["postal_code"]:
+            new["postal_code"] = postal_code
+    if email and not client["email"]:
+        new["email"] = email
+    if not new:
+        return False
+    sets = ", ".join(f"{k} = ?" for k in new)
+    conn.execute(f"UPDATE clients SET {sets} WHERE id = ?", (*new.values(), client_id))
+    audit.record(conn, user_id=user_id, old=client, new=new, fields=("address", "postal_code", "email"),
+                 client_id=client_id)
+    return True
 
 
 # ---------- создание и услуги ----------
@@ -375,6 +428,7 @@ def update_details(conn, lead_id: int, data: dict, user_id: int | None = None) -
              (data.get("comment") or "").strip()[:4000] or None, now_db(), lead_id))
         if "manager_id" in place:
             conn.execute("UPDATE leads SET manager_id = ? WHERE id = ?", (place["manager_id"], lead_id))
+        fill_client_address(conn, lead["client_id"], place["address"], place["postal_code"], user_id)
         audit.record(conn, user_id=user_id, old=lead, new=place, fields=audit.LEAD_FIELDS, lead_id=lead_id)
 
 

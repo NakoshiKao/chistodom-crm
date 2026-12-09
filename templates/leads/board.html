@@ -90,6 +90,7 @@
         <div class="kcard-line kcard-services" title="{{ svc }}">{{ svc }}</div>
         <div class="kcard-meta">
           <span class="tag">{{ t('source.' + c.source) }}</span>
+          {% if c.regular %}<span class="tag regular" title="{{ t('card.regular_hint') }}">★ {{ t('card.regular') }}</span>{% endif %}
           {% if c.postal_code %}<span class="muted">{{ t('card.plz', plz=c.postal_code) }}</span>{% endif %}
           {% if c.paid_cents is not none and st in ('done', 'paid') %}
             <span class="money">{{ eur(c.paid_cents) }}</span>
@@ -155,6 +156,7 @@
           <a href="{{ url_for('leads.board', closed=key if key != '7' else None, **filter_args) }}" class="{{ 'active' if key == period }}"{% if key == period %} aria-current="true"{% endif %}>{{ t('board.period_' + key) }}</a>
         {% endfor %}
       </nav>
+      {% if st == 'rejected' %}<a class="small rej-link" href="{{ url_for('leads.rejections', days=(30 if period == '30' else 365 if period == 'all' else 7)) }}">{{ t('rej.link') }} →</a>{% endif %}
     </footer>
     {% endif %}
   </section>

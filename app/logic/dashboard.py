@@ -89,6 +89,50 @@ def compute(conn, d_from: date, d_to: date, work_hours, reminder_min: int = 15) 
     }
 
 
+def rejection_report(conn, d_from: date, d_to: date) -> dict:
+    """Отказы по дате отказа: причины, количество, доля и сумма, которую не заработали.
+    Готовые причины ('preset:...') — по отдельности, свой текст — в группе «other» со списком текстов."""
+    start, end = range_utc(d_from, d_to)
+    rows = conn.execute(
+        "SELECT l.id, l.reject_reason, COALESCE(l.total_cents, 0) AS cents, l.rejected_at, c.name AS client_name "
+        "FROM leads l JOIN clients c ON c.id = l.client_id "
+        "WHERE l.status = 'rejected' AND l.rejected_at >= ? AND l.rejected_at < ? ORDER BY l.rejected_at DESC",
+        (start, end)).fetchall()
+    paid = conn.execute("SELECT COUNT(*) FROM leads WHERE status = 'paid' AND paid_at >= ? AND paid_at < ?",
+                        (start, end)).fetchone()[0]
+    groups: dict[str, dict] = {}
+    for r in rows:
+        reason = (r["reject_reason"] or "").strip()
+        if reason.startswith("preset:"):
+            key = reason[7:]
+        elif reason:
+            key = "other"
+        else:
+            key = "none"
+        g = groups.setdefault(key, {"key": key, "count": 0, "cents": 0, "no_price": 0, "texts": []})
+        g["count"] += 1
+        g["cents"] += r["cents"]
+        if not r["cents"]:
+            g["no_price"] += 1
+        if key == "other":
+            g["texts"].append({"lead_id": r["id"], "text": reason, "client_name": r["client_name"],
+                               "rejected_at": r["rejected_at"]})
+    total = len(rows)
+    for g in groups.values():
+        g["share"] = g["count"] / total if total else 0
+    ordered = sorted(groups.values(), key=lambda g: (-g["count"], -g["cents"], g["key"]))
+    return {
+        "from": d_from, "to": d_to,
+        "total": total,
+        "cents": sum(g["cents"] for g in ordered),
+        "no_price": sum(g["no_price"] for g in ordered),
+        "paid": paid,
+        # доля отказов среди закрытых за период: отказы / (отказы + оплаченные)
+        "reject_rate": total / (total + paid) if total + paid else None,
+        "groups": ordered,
+    }
+
+
 def export_rows(conn, d_from: date, d_to: date):
     start, end = range_utc(d_from, d_to)
     return conn.execute(

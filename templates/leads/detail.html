@@ -206,7 +206,8 @@
     {% if lead.anonymized_at %}
       <p class="muted">{{ t('client.anonymized') }}</p>
     {% else %}
-      <p class="client-name"><a href="{{ url_for('clients.detail', client_id=lead.client_id) }}">{{ lead.client_name }}</a></p>
+      <p class="client-name"><a href="{{ url_for('clients.detail', client_id=lead.client_id) }}">{{ lead.client_name }}</a>
+        {% if lead.regular %}<span class="tag regular" title="{{ t('card.regular_hint') }}">★ {{ t('card.regular') }}</span>{% endif %}</p>
       <p><a class="phone" href="tel:{{ lead.client_phone }}">{{ phone(lead.client_phone) }}</a></p>
       {% if lead.client_email %}<p><a href="mailto:{{ lead.client_email }}">{{ lead.client_email }}</a></p>{% endif %}
       <p class="muted small">{{ t('client.leads_count', n=client_leads) }}</p>

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ t('rej.title') }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('leads.board') }}">← {{ t('nav.board') }}</a>
+<div class="page-head">
+  <h1>{{ t('rej.title') }}</h1>
+</div>
+
+<form method="get" class="filters card dash-filter">
+  <div class="seg-links">
+    {% for p in presets %}
+      <a href="{{ url_for('leads.rejections', days=p) }}" class="{{ 'active' if preset == p }}"{% if preset == p %} aria-current="true"{% endif %}>{{ t('rej.days', n=p) }}</a>
+    {% endfor %}
+  </div>
+  <label class="field">{{ t('common.from') }}<input type="date" name="from" value="{{ r['from'].isoformat() }}"></label>
+  <label class="field">{{ t('common.to') }}<input type="date" name="to" value="{{ r['to'].isoformat() }}"></label>
+  <div class="filter-actions"><button class="btn primary">{{ t('common.apply') }}</button></div>
+</form>
+
+{% macro pct(x) %}{{ ('%.0f'|format(x * 100) ~ ' %') if x is not none else '—' }}{% endmacro %}
+<div class="kpis kpis-3">
+  <div class="kpi"><span>{{ t('rej.total') }}</span><b>{{ r.total }}</b><small>{{ t('rej.paid_sub', n=r.paid) }}</small></div>
+  <div class="kpi"><span>{{ t('rej.rate') }}</span><b>{{ pct(r.reject_rate) }}</b><small>{{ t('rej.rate_sub') }}</small></div>
+  <div class="kpi"><span>{{ t('rej.lost') }}</span><b>{{ eur(r.cents) }}</b>
+    <small>{% if r.no_price %}{{ t('rej.no_price', n=r.no_price) }}{% else %}{{ t('rej.lost_sub') }}{% endif %}</small></div>
+</div>
+
+<section class="card">
+  <h2>{{ t('rej.reasons') }}</h2>
+  {% if r.groups %}
+  {% set max_n = r.groups[0].count %}
+  <table class="hbars rej-table">
+    <thead><tr><th>{{ t('rej.reason') }}</th><th class="bar-cell"></th><th class="num">{{ t('rej.count') }}</th><th class="num">{{ t('rej.share') }}</th><th class="num">{{ t('rej.sum') }}</th></tr></thead>
+    <tbody>
+    {% for gr in r.groups %}
+      {% set label = t('reject.' + gr.key) if gr.key not in ('other', 'none') else t('rej.group_' + gr.key) %}
+      <tr>
+        <td>{{ label }}</td>
+        <td class="bar-cell"><div class="hbar muted-bar" style="width: {{ gr.count / max_n * 100 }}%" data-tip="{{ label }}: {{ gr.count }}"></div></td>
+        <td class="num">{{ gr.count }}</td>
+        <td class="num">{{ pct(gr.share) }}</td>
+        <td class="num">{{ eur(gr.cents) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">{{ t('dash.no_rejects') }}</p>
+  {% endif %}
+</section>
+
+{% for gr in r.groups if gr.key == 'other' %}
+<section class="card">
+  <h2>{{ t('rej.group_other') }} <span class="muted">({{ gr.count }})</span></h2>
+  <ul class="list rej-texts">
+    {% for x in gr.texts %}
+    <li><a href="{{ url_for('leads.detail', lead_id=x.lead_id) }}">#{{ x.lead_id }}</a> · {{ x.client_name }} <span class="muted small">· {{ card_date(x.rejected_at, with_time=False) }}</span><br><span>«{{ x.text }}»</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

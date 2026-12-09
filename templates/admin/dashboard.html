@@ -95,7 +95,8 @@
 
   {# ---------- Причины отказов ---------- #}
   <section class="card">
-    <h2>{{ t('dash.rejects') }} <span class="muted">({{ d.rejected }})</span></h2>
+    <h2>{{ t('dash.rejects') }} <span class="muted">({{ d.rejected }})</span>
+      <a class="small" href="{{ url_for('leads.rejections', **{'from': d['from'].isoformat(), 'to': d['to'].isoformat()}) }}">{{ t('rej.link') }} →</a></h2>
     {% if d.rejects %}
     {% set max_r = d.rejects[0][1] %}
     <table class="hbars">

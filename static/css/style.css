@@ -156,6 +156,13 @@ input[type=file] { font-size: .9rem; }
 .tile { border: 1px solid var(--line-strong); border-radius: 8px; padding: .6rem .7rem; }
 .tile:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .tile small { display: block; color: var(--muted); font-size: .8rem; }
+.dup-box { border-color: var(--st-scheduled); background: var(--warn-soft); }
+.tag.regular { background: var(--ok-soft); color: var(--ok); }
+.col-foot .rej-link { margin-left: auto; }
+.kpis.kpis-3 .kpi:last-child { grid-column: span 2; }
+@media (min-width: 700px) { .kpis.kpis-3 .kpi:last-child { grid-column: auto; } }
+@media (max-width: 520px) { .rej-table .bar-cell { display: none; } }
+.rej-texts li { padding: .5rem 0; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
