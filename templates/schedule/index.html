@@ -22,7 +22,7 @@
 {% if view == 'day' %}
   <h2 class="cal-title">{{ t('weekday.long.' ~ day.isoweekday()) }}, {{ day.strftime('%d.%m.%Y') }}{% if day == today %} · {{ t('schedule.today') }}{% endif %}</h2>
   {% if not masters %}<div class="empty-state"><p>{{ t('schedule.no_masters') }}</p></div>{% else %}
-  <p class="muted small">{{ t('schedule.click_hint') }}</p>
+  <p class="muted small">{{ t('schedule.click_hint') }} {{ t('schedule.drag_hint') }}</p>
   <div class="cal-scroll">
     <div class="cal" style="--masters: {{ masters|length }}">
       <div class="cal-head">
@@ -37,9 +37,10 @@
           {% for h in hours %}<div class="cal-hour">{{ '%02d:00'|format(h) }}</div>{% endfor %}
         </div>
         {% for m in masters %}
-        <div class="cal-col" data-master="{{ m.id }}" data-lo="{{ lo_h }}" style="height: {{ hours|length * 60 }}px">
+        <div class="cal-col" data-master="{{ m.id }}" data-master-name="{{ m.name }}" data-date="{{ day.isoformat() }}" data-lo="{{ lo_h }}" style="height: {{ hours|length * 60 }}px">
           {% for it in items if it.row.master_id == m.id %}
-            <a class="cal-item st-{{ it.row.status }}" href="{{ url_for('leads.detail', lead_id=it.row.id) }}"
+            <a class="cal-item st-{{ it.row.status }}" href="{{ url_for('leads.detail', lead_id=it.row.id) }}" draggable="false"
+               {% if it.row.status == 'scheduled' %}data-drag data-id="{{ it.row.id }}" data-name="{{ it.row.client_name }}" data-start="{{ it.start.strftime('%H:%M') }}" data-duration="{{ it.row.duration_min }}" data-master="{{ m.id }}" data-date="{{ it.day.isoformat() }}"{% endif %}
                style="top: {{ it.top }}px; height: {{ it.height }}px">
               <b>{{ it.start.strftime('%H:%M') }}–{{ it.end.strftime('%H:%M') }}</b>
               <span>{{ it.row.client_name }}</span>
@@ -53,6 +54,7 @@
   </div>
   {% endif %}
 {% else %}
+  <p class="muted small">{{ t('schedule.drag_hint_week') }}</p>
   <div class="table-wrap card flush">
   <table class="week">
     <thead><tr><th></th>{% for m in masters %}<th>{{ m.name }}</th>{% endfor %}</tr></thead>
@@ -61,9 +63,10 @@
       <tr class="{{ 'today' if d == today }}">
         <th class="nowrap"><a href="{{ url_for('schedule.index', view='day', date=d.isoformat()) }}">{{ t('weekday.short.' ~ d.isoweekday()) }} {{ d.strftime('%d.%m.') }}</a></th>
         {% for m in masters %}
-          <td>
+          <td class="week-cell" data-master="{{ m.id }}" data-master-name="{{ m.name }}" data-date="{{ d.isoformat() }}">
             {% for it in items if it.row.master_id == m.id and it.day == d %}
-              <a class="week-item st-{{ it.row.status }}" href="{{ url_for('leads.detail', lead_id=it.row.id) }}">
+              <a class="week-item st-{{ it.row.status }}" href="{{ url_for('leads.detail', lead_id=it.row.id) }}" draggable="false"
+                 {% if it.row.status == 'scheduled' %}data-drag data-id="{{ it.row.id }}" data-name="{{ it.row.client_name }}" data-start="{{ it.start.strftime('%H:%M') }}" data-duration="{{ it.row.duration_min }}" data-master="{{ m.id }}" data-date="{{ it.day.isoformat() }}"{% endif %}>
                 <b>{{ it.start.strftime('%H:%M') }}–{{ it.end.strftime('%H:%M') }}</b> {{ it.row.client_name }}
               </a>
             {% endfor %}

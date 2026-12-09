@@ -73,13 +73,17 @@ def reminder(conn, lead_id, minutes, lang) -> tuple:
     return text, _t(lang, "tg.open_crm"), _url(f"/leads/{lead_id}")
 
 
-def assigned(conn, lead_id, lang, changed: bool = False) -> tuple:
+def assigned(conn, lead_id, lang, changed: bool = False, before=None) -> tuple:
+    """before — строка заявки до переноса: тогда в сообщении видно, какое время было."""
     lead = _lead(conn, lead_id)
     title = _t(lang, "tg.job_changed" if changed else "tg.job_new", id=lead["id"])
     address = ", ".join(x for x in (lead["address"], lead["postal_code"]) if x) or "—"
+    slot = _slot(lead, lang)
+    if before is not None and before["scheduled_at"] and _slot(before, lang) != slot:
+        slot = f"<s>{_slot(before, lang)}</s> → <b>{slot}</b>"
     lines = [
         f"📅 <b>{title}</b>",
-        _slot(lead, lang),
+        slot,
         f"{_t(lang, 'field.address')}: {escape(address)}",
         f"{_t(lang, 'field.client')}: {escape(lead['client_name'])} · {escape(phones.pretty(lead['client_phone']))}",
         f"{_t(lang, 'field.services')}: {_services_text(conn, lead_id, lang)}",
@@ -91,6 +95,14 @@ def assigned(conn, lead_id, lang, changed: bool = False) -> tuple:
     if maps_url(lead):
         row.insert(0, {"text": f"🗺 {_t(lang, 'tg.btn_route')}", "url": maps_url(lead)})
     return "\n".join(lines), _t(lang, "tg.open"), open_url, {"inline_keyboard": [row]}
+
+
+def unassigned(conn, before, lang) -> tuple:
+    """Выезд передан другому мастеру: прежнему — короткое сообщение, без данных клиента."""
+    address = ", ".join(x for x in (before["address"], before["postal_code"]) if x) or "—"
+    text = "\n".join([f"↪️ <b>{_t(lang, 'tg.job_removed', id=before['id'])}</b>",
+                      f"<s>{_slot(before, lang)}</s>", escape(address)])
+    return text, _t(lang, "tg.all_jobs"), _url("/my")
 
 
 # ---------- выезды мастера: сводка в 18:00 и команда /my ----------

@@ -177,6 +177,13 @@ input[type=file] { font-size: .9rem; }
 .jp-upload.busy .jp-pick { opacity: .6; pointer-events: none; }
 .day-route { margin: 0 0 .75rem; }
 .cal-route { margin-left: .3rem; font-weight: 500; font-size: .8rem; text-decoration: none; }
+/* Перенос выезда перетаскиванием */
+[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cal-item.dragging, .week-item.dragging { opacity: .35; }
+.cal-item.drag-ghost, .week-item.drag-ghost { position: fixed; left: 0; right: auto; z-index: 1000; pointer-events: none; opacity: .95; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); }
+.drag-label { display: block; margin-top: 2px; font-weight: 700; font-size: .78rem; color: var(--link); background: var(--card); border: 1px solid var(--accent-line); border-radius: 4px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drop-target { background: var(--drop-bg); outline: 2px dashed var(--accent-line); outline-offset: -2px; }
+body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-select: none; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;

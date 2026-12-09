@@ -390,14 +390,21 @@ def reschedule(conn, lead_id: int, user, data: dict) -> dict:
         updates = _parse_schedule(conn, data)
         if not updates:
             raise LeadError("bad_datetime")
+        if all(lead[k] == updates[k] for k in ("master_id", "scheduled_at", "duration_min")):
+            return {"status": "scheduled", "unchanged": True}     # отпустили на том же месте — мастера не дёргаем
         _check_slot(conn, lead_id, updates)
         updates["updated_at"] = now_db()
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
         audit.record(conn, user_id=user["id"], old=lead, new=updates, fields=audit.LEAD_FIELDS, lead_id=lead_id)
-        master_id = updates["master_id"]
-        notify.to_user(conn, master_id, messages.assigned(conn, lead_id, _master_lang(conn, master_id),
-                                                          changed=master_id == lead["master_id"]))
+        master_id, old_master = updates["master_id"], lead["master_id"]
+        if master_id == old_master:
+            notify.to_user(conn, master_id, messages.assigned(conn, lead_id, _master_lang(conn, master_id),
+                                                              changed=True, before=lead))
+        else:
+            notify.to_user(conn, master_id, messages.assigned(conn, lead_id, _master_lang(conn, master_id)))
+            if old_master:
+                notify.to_user(conn, old_master, messages.unassigned(conn, lead, _master_lang(conn, old_master)))
     return {"status": "scheduled"}
 
 

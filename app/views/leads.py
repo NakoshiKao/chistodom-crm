@@ -406,11 +406,18 @@ def save_services(lead_id):
 @bp.route("/leads/<int:lead_id>/schedule", methods=["POST"])
 @require(*STAFF)
 def save_schedule(lead_id):
+    """Форма в заявке и перетаскивание в календаре (JSON)."""
     try:
-        L.reschedule(get_db(), lead_id, g.user, request.form.to_dict())
-        flash_t("msg.scheduled")
+        result = L.reschedule(get_db(), lead_id, g.user, form_data())
     except LeadError as exc:
-        fail(exc)
+        resp = fail(exc)
+        if resp is not None:
+            return resp
+    else:
+        if not result.get("unchanged"):
+            flash_t("msg.scheduled")
+        if wants_json():
+            return jsonify({"ok": True, "unchanged": bool(result.get("unchanged"))})
     return redirect(safe_next(request.form.get("back")) or url_for("leads.detail", lead_id=lead_id))
 
 
