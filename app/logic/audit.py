@@ -3,7 +3,7 @@
 from app.timeutil import now_db
 
 LEAD_FIELDS = ("total_cents", "discount_pct", "paid_cents", "paid_method", "address", "postal_code",
-               "master_id", "scheduled_at", "duration_min")
+               "master_id", "scheduled_at", "duration_min", "manager_id")
 CLIENT_FIELDS = ("name", "phone", "email", "address", "postal_code")
 PERSONAL = ("name", "phone", "email", "address", "postal_code")   # стираются при обезличивании
 
@@ -11,6 +11,7 @@ LABELS = {
     "total_cents": "field.sum", "discount_pct": "field.discount", "paid_cents": "audit.paid",
     "paid_method": "field.method", "address": "field.address", "postal_code": "field.postal_code",
     "master_id": "field.master", "scheduled_at": "field.appointment", "duration_min": "field.duration",
+    "manager_id": "field.manager",
     "name": "field.name", "phone": "field.phone", "email": "field.email",
 }
 
@@ -70,7 +71,7 @@ def format_value(conn, field: str, value, t, dt, eur) -> str:
         return t("method." + value)
     if field == "scheduled_at":
         return dt(value)
-    if field == "master_id":
+    if field in ("master_id", "manager_id"):
         row = conn.execute("SELECT name FROM users WHERE id = ?", (int(value),)).fetchone()
         return row["name"] if row else f"#{value}"
     return value

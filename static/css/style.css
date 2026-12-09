@@ -328,6 +328,20 @@ details > summary { cursor: pointer; }
 .filters .field { flex: 1 1 140px; }
 .filters .field.grow { flex: 2 1 220px; }
 .filter-actions { display: flex; gap: .5rem; }
+/* фильтры над доской */
+.board-filters { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: flex-end; padding: .65rem .75rem; margin-bottom: .75rem; }
+.board-filters .bf-q { flex: 1 1 220px; }
+.board-filters .bf-more { display: contents; }
+.board-filters .bf-more .field { flex: 1 1 150px; }
+.board-filters .bf-plz { flex: 0 1 110px !important; }
+.bf-chip { align-self: center; border: 1px solid var(--line-strong); border-radius: 999px; padding: .4rem .75rem; font-size: .88rem; font-weight: 500; white-space: nowrap; }
+.bf-chip.on, .bf-chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--link); }
+.bf-toggle { display: none; align-self: center; }
+@media (max-width: 699px) {
+  .bf-toggle { display: inline-flex; }
+  .board-filters .bf-more { display: flex; flex-wrap: wrap; gap: .5rem .75rem; flex-basis: 100%; }
+  .board-filters .bf-more[data-collapsed] { display: none; }
+}
 table.data th, table.data td { padding: .6rem .75rem; text-align: left; border-bottom: 1px solid var(--line); font-size: .9rem; vertical-align: top; }
 table.data th { background: var(--subtle); font-size: .78rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 table.data th.num, table.data td.num { text-align: right; }

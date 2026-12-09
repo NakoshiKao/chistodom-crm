@@ -23,6 +23,46 @@
 </div>
 <p class="muted small board-hint">{{ t('board.hint') }}</p>
 
+{% set more_active = f.who or f.source or f.plz or f.period %}
+<form method="get" class="board-filters card" id="board-filters" role="search">
+  {% if period != '7' %}<input type="hidden" name="closed" value="{{ period }}">{% endif %}
+  <label class="field bf-q"><span class="sr-only">{{ t('common.search') }}</span>
+    <input type="search" name="q" value="{{ f.q }}" placeholder="{{ t('board.search_ph') }}" autocomplete="off">
+  </label>
+  <label class="check bf-chip{{ ' on' if f.mine }}"><input type="checkbox" name="mine" value="1"{{ ' checked' if f.mine }} data-autosubmit> {{ t('board.mine') }}</label>
+  <button type="button" class="btn small bf-toggle" data-bf-toggle aria-expanded="{{ 'true' if more_active else 'false' }}" aria-controls="bf-more">{{ t('board.filters') }}{% if more_active %} •{% endif %}</button>
+  <div class="bf-more" id="bf-more"{% if not more_active %} data-collapsed{% endif %}>
+    <label class="field">{{ t('board.who') }}
+      <select name="who" data-autosubmit{{ ' disabled' if f.mine }}>
+        <option value="">{{ t('common.all') }}</option>
+        {% for role_group in (('admin', 'manager'), ('master',)) %}
+        <optgroup label="{{ t('role.' + role_group[-1]) }}">
+          {% for u in staff if u.role in role_group %}<option value="{{ u.id }}" {{ 'selected' if f.who == u.id|string }}>{{ u.name }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">{{ t('field.source') }}
+      <select name="source" data-autosubmit><option value="">{{ t('common.all') }}</option>
+        {% for s in sources %}<option value="{{ s }}" {{ 'selected' if f.source == s }}>{{ t('source.' + s) }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field bf-plz">{{ t('board.plz') }}<input type="text" name="plz" value="{{ f.plz }}" inputmode="numeric" maxlength="10" placeholder="282…"></label>
+    <label class="field">{{ t('board.created') }}
+      <select name="period" data-autosubmit><option value="">{{ t('common.all') }}</option>
+        {% for key in filter_periods %}<option value="{{ key }}" {{ 'selected' if f.period == key }}>{{ t('board.p_' + key) }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="filter-actions">
+    <button class="btn primary small">{{ t('common.apply') }}</button>
+    {% if filter_args %}<a class="btn ghost small" href="{{ url_for('leads.board', closed=period if period != '7' else None) }}">{{ t('common.reset') }}</a>{% endif %}
+  </div>
+</form>
+{% if filter_args %}
+  <p class="muted small board-hint">{{ t('board.filtered', n=totals.values()|sum(attribute='count')) }}</p>
+{% endif %}
+
 <div class="board" id="board">
 {% for st, cards in columns.items() %}
   {% set tot = totals[st] %}
@@ -92,7 +132,7 @@
       <span class="muted small">{{ t('board.period') }}:</span>
       <nav class="seg-links small" aria-label="{{ t('board.period') }}">
         {% for key in periods %}
-          <a href="{{ url_for('leads.board', closed=key) if key != '7' else url_for('leads.board') }}" class="{{ 'active' if key == period }}"{% if key == period %} aria-current="true"{% endif %}>{{ t('board.period_' + key) }}</a>
+          <a href="{{ url_for('leads.board', closed=key if key != '7' else None, **filter_args) }}" class="{{ 'active' if key == period }}"{% if key == period %} aria-current="true"{% endif %}>{{ t('board.period_' + key) }}</a>
         {% endfor %}
       </nav>
     </footer>

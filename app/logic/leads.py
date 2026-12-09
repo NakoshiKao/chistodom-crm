@@ -29,8 +29,9 @@ def get_lead(conn, lead_id: int):
     return conn.execute(
         "SELECT l.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email, "
         "c.address AS client_address, c.postal_code AS client_postal_code, c.anonymized_at, "
-        "u.name AS master_name FROM leads l JOIN clients c ON c.id = l.client_id "
-        "LEFT JOIN users u ON u.id = l.master_id WHERE l.id = ?", (lead_id,)).fetchone()
+        "u.name AS master_name, mg.name AS manager_name FROM leads l JOIN clients c ON c.id = l.client_id "
+        "LEFT JOIN users u ON u.id = l.master_id LEFT JOIN users mg ON mg.id = l.manager_id "
+        "WHERE l.id = ?", (lead_id,)).fetchone()
 
 
 def lead_lines(conn, lead_id: int):
@@ -102,14 +103,15 @@ def create_lead(conn, *, client_id, source, services=(), comment=None, address=N
     if source not in SOURCES:
         raise LeadError("bad_source")
     now = now_db()
+    manager_id = user_id if user_id and _is_staff(conn, user_id) else None
     with transaction(conn):
         cur = conn.execute(
             "INSERT INTO leads(client_id, source, status, comment, address, postal_code, preferred_date, "
             "preferred_date_to, preferred_time_from, preferred_time_to, photos, created_at, updated_at, "
-            "status_changed_at) VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "status_changed_at, manager_id) VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (client_id, source, comment or None, address or None, postal_code or None, preferred_date or None,
              preferred_date_to or None, preferred_time_from or None, preferred_time_to or None,
-             json.dumps(list(photos)), now, now, now))
+             json.dumps(list(photos)), now, now, now, manager_id))
         lead_id = cur.lastrowid
         active = _active_services(conn)
         for service_id, qty in services:
@@ -123,6 +125,17 @@ def create_lead(conn, *, client_id, source, services=(), comment=None, address=N
         if notify_group:
             notify.to_group(conn, messages.new_lead(conn, lead_id, group_lang))
     return lead_id
+
+
+def _is_staff(conn, user_id) -> bool:
+    row = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row) and row["role"] in statuses.STAFF
+
+
+def managers(conn):
+    """Кого можно сделать ответственным: активные владельцы и менеджеры."""
+    return conn.execute("SELECT id, name FROM users WHERE role IN ('admin', 'manager') AND is_active = 1 "
+                        "ORDER BY name").fetchall()
 
 
 def recalc_total(conn, lead_id: int) -> int:
@@ -292,6 +305,8 @@ def change_status(conn, lead_id: int, target: str, user, data: dict | None = Non
         updates["status"] = target
         updates["updated_at"] = now
         updates["status_changed_at"] = now
+        if lead["manager_id"] is None and user["role"] in statuses.STAFF:
+            updates["manager_id"] = user["id"]          # кто первым взял в работу — ответственный
 
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
@@ -346,6 +361,11 @@ def update_details(conn, lead_id: int, data: dict, user_id: int | None = None) -
         raise LeadError(exc.code) from None
     place = {"address": (data.get("address") or "").strip()[:300] or None,
              "postal_code": (data.get("postal_code") or "").strip()[:60] or None}
+    if "manager_id" in data:
+        raw = data.get("manager_id") or ""
+        if raw and not (raw.isdigit() and _is_staff(conn, int(raw))):
+            raise LeadError("bad_manager")
+        place["manager_id"] = int(raw) if raw else None
     with transaction(conn):
         conn.execute(
             "UPDATE leads SET source = ?, address = ?, postal_code = ?, preferred_date = ?, preferred_date_to = ?, "
@@ -353,6 +373,8 @@ def update_details(conn, lead_id: int, data: dict, user_id: int | None = None) -
             (source, place["address"], place["postal_code"],
              w["preferred_date"], w["preferred_date_to"], w["preferred_time_from"], w["preferred_time_to"],
              (data.get("comment") or "").strip()[:4000] or None, now_db(), lead_id))
+        if "manager_id" in place:
+            conn.execute("UPDATE leads SET manager_id = ? WHERE id = ?", (place["manager_id"], lead_id))
         audit.record(conn, user_id=user_id, old=lead, new=place, fields=audit.LEAD_FIELDS, lead_id=lead_id)
 
 
@@ -387,7 +409,7 @@ def contacts(conn, lead_id: int):
 def add_contact(conn, lead_id: int, user, data: dict) -> None:
     """Записать контакт с клиентом. Для новой заявки по желанию сразу ставит «Связались».
     Дата «связаться снова» становится напоминанием на доске (пустая — убирает напоминание)."""
-    lead = conn.execute("SELECT status FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    lead = conn.execute("SELECT status, manager_id FROM leads WHERE id = ?", (lead_id,)).fetchone()
     if lead is None:
         raise LeadError("not_found")
     channel = data.get("channel") or "phone"
@@ -406,6 +428,8 @@ def add_contact(conn, lead_id: int, user, data: dict) -> None:
                      "VALUES (?, ?, ?, ?, ?, ?)", (lead_id, user["id"], channel, note, next_on, now))
         conn.execute("UPDATE leads SET last_contact_at = ?, next_contact_on = ?, updated_at = ? WHERE id = ?",
                      (now, next_on, now, lead_id))
+        if lead["manager_id"] is None and user["role"] in statuses.STAFF:
+            conn.execute("UPDATE leads SET manager_id = ? WHERE id = ?", (user["id"], lead_id))
         if lead["status"] == "new" and data.get("mark_contacted"):
             change_status(conn, lead_id, "contacted", user)
 

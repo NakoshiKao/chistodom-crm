@@ -41,7 +41,7 @@ def test_master_and_time_logged_on_schedule_and_reschedule(app, db, manager):
     lid = make_lead(app, db)
     assert schedule(manager, app, lid, time="10:00", duration=120).json["ok"]
     first = [c[0] for c in changes(db, lid)]
-    assert first == ["master_id", "scheduled_at", "duration_min"]
+    assert first == ["master_id", "scheduled_at", "duration_min", "manager_id"]   # первый взявший — ответственный
     manager.post(f"/leads/{lid}/schedule", data={"master_id": app.ids["master2"], "date": "2026-12-10",
                                                  "time": "10:00", "duration": "120"})
     last = changes(db, lid)[-1]

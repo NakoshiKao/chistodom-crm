@@ -222,6 +222,24 @@
     move(btn.closest(".kcard"), btn.dataset.quick);
   });
 
+  // ----- фильтры над доской: списки и «Meine Aufträge» применяются сразу -----
+  var filters = document.getElementById("board-filters");
+  if (filters) {
+    filters.addEventListener("change", function (e) {
+      if (e.target.matches("[data-autosubmit]")) filters.requestSubmit ? filters.requestSubmit() : filters.submit();
+    });
+    filters.addEventListener("submit", function () {
+      // пустые поля не тащим в адрес, чтобы ссылка была короткой
+      filters.querySelectorAll("input, select").forEach(function (i) { if (!i.value) i.disabled = true; });
+    });
+    var toggle = filters.querySelector("[data-bf-toggle]"), more = document.getElementById("bf-more");
+    if (toggle && more) toggle.addEventListener("click", function () {
+      var open = more.hasAttribute("data-collapsed");
+      if (open) more.removeAttribute("data-collapsed"); else more.setAttribute("data-collapsed", "");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
   // ----- список «Переместить» на карточке -----
   board.addEventListener("change", function (e) {
     var sel = e.target;

@@ -25,6 +25,12 @@ def _masters(db):
     return db.execute("SELECT id, name FROM users WHERE role = 'master' AND is_active = 1 ORDER BY name").fetchall()
 
 
+def _staff(db):
+    """Для фильтра «Сотрудник»: менеджеры и мастера."""
+    return db.execute("SELECT id, name, role FROM users WHERE is_active = 1 "
+                      "ORDER BY CASE role WHEN 'master' THEN 1 ELSE 0 END, name").fetchall()
+
+
 def _services(db):
     return db.execute("SELECT * FROM services WHERE is_active = 1 ORDER BY sort, title").fetchall()
 
@@ -59,6 +65,59 @@ BOARD_SELECT = (
 CLOSED_DATE = {"paid": "paid_at", "rejected": "rejected_at"}
 
 
+def search_condition(q: str) -> tuple[str, list]:
+    """Поиск по имени, телефону и номеру заявки (#123). Общий для доски и таблицы."""
+    cond = ["c.name_search LIKE ?"]
+    params: list = [f"%{q.casefold()}%"]
+    digits = phones.search_digits(q)
+    if len(digits) >= 3:
+        cond.append("c.phone LIKE ?")
+        params.append(f"%{digits}%")
+    if q.lstrip("#").isdigit():
+        cond.append("l.id = ?")
+        params.append(int(q.lstrip("#")))
+    return "(" + " OR ".join(cond) + ")", params
+
+
+BOARD_FILTER_PERIODS = {"today": 0, "7": 7, "30": 30, "90": 90}   # поступили за …
+
+
+def board_filters(args, user) -> tuple[dict, list[str], list]:
+    """Фильтры над доской из адреса страницы: их можно отправить коллеге ссылкой."""
+    f = {
+        "q": (args.get("q") or "").strip()[:100],
+        "who": args.get("who", ""),             # id сотрудника: ответственный менеджер или мастер
+        "mine": args.get("mine", "") == "1",    # «Meine Aufträge» — текущий пользователь
+        "source": args.get("source", ""),
+        "plz": (args.get("plz") or "").strip()[:10],
+        "period": args.get("period", ""),
+    }
+    where, params = [], []
+    if f["q"]:
+        cond, p = search_condition(f["q"])
+        where.append(cond)
+        params.extend(p)
+    who = user["id"] if f["mine"] else (int(f["who"]) if f["who"].isdigit() else None)
+    if who is not None:
+        where.append("(l.manager_id = ? OR l.master_id = ?)")
+        params.extend([who, who])
+    if f["source"] in L.SOURCES:
+        where.append("l.source = ?")
+        params.append(f["source"])
+    else:
+        f["source"] = ""
+    if f["plz"]:
+        where.append("l.postal_code LIKE ?")
+        params.append(f["plz"].replace("%", "").replace("_", "") + "%")
+    if f["period"] in BOARD_FILTER_PERIODS:
+        start = today_local() - timedelta(days=BOARD_FILTER_PERIODS[f["period"]])
+        where.append("l.created_at >= ?")
+        params.append(range_utc(start, start)[0])
+    else:
+        f["period"] = ""
+    return f, where, params
+
+
 @bp.route("/leads/board")
 @require(*STAFF)
 def board():
@@ -69,8 +128,10 @@ def board():
     days = BOARD_PERIODS[period]
     since = to_db(now_utc() - timedelta(days=days)) if days else "0000"
 
+    f, fw, fp = board_filters(request.args, g.user)
+    extra = "".join(f" AND {w}" for w in fw)
     marks = ",".join("?" * len(BOARD_OPEN))
-    rows = db.execute(BOARD_SELECT + f"WHERE l.status IN ({marks})", BOARD_OPEN).fetchall()
+    rows = db.execute(BOARD_SELECT + f"WHERE l.status IN ({marks}){extra}", (*BOARD_OPEN, *fp)).fetchall()
     columns = {s: [] for s in BOARD_COLUMNS}
     for r in rows:
         columns[r["status"]].append(r)
@@ -79,15 +140,18 @@ def board():
     columns["scheduled"].sort(key=lambda r: r["scheduled_at"] or "")
     columns["done"].sort(key=lambda r: r["scheduled_at"] or "")
     for st, col in CLOSED_DATE.items():   # закрытые: самые свежие сверху, не больше лимита на экране
-        columns[st] = db.execute(BOARD_SELECT + f"WHERE l.status = ? AND l.{col} >= ? ORDER BY l.{col} DESC LIMIT ?",
-                                 (st, since, BOARD_CLOSED_LIMIT)).fetchall()
+        columns[st] = db.execute(
+            BOARD_SELECT + f"WHERE l.status = ? AND l.{col} >= ?{extra} ORDER BY l.{col} DESC LIMIT ?",
+            (st, since, *fp, BOARD_CLOSED_LIMIT)).fetchall()
 
     # Точные количество и сумма по колонкам (закрытые — за выбранный период)
     totals = {s: {"count": 0, "cents": 0} for s in BOARD_COLUMNS}
     agg = db.execute(
-        f"SELECT l.status, COUNT(*) AS n, COALESCE(SUM({CARD_CENTS_SQL}), 0) AS cents FROM leads l "
-        f"WHERE l.status IN ({marks}) OR (l.status = 'paid' AND l.paid_at >= ?) "
-        f"OR (l.status = 'rejected' AND l.rejected_at >= ?) GROUP BY l.status", (*BOARD_OPEN, since, since))
+        f"SELECT l.status, COUNT(*) AS n, COALESCE(SUM({CARD_CENTS_SQL}), 0) AS cents "
+        f"FROM leads l JOIN clients c ON c.id = l.client_id "
+        f"WHERE (l.status IN ({marks}) OR (l.status = 'paid' AND l.paid_at >= ?) "
+        f"OR (l.status = 'rejected' AND l.rejected_at >= ?)){extra} GROUP BY l.status",
+        (*BOARD_OPEN, since, since, *fp))
     for r in agg:
         totals[r["status"]] = {"count": r["n"], "cents": r["cents"]}
     hidden = {s: max(0, totals[s]["count"] - len(columns[s])) for s in CLOSED_DATE}
@@ -98,6 +162,8 @@ def board():
     sig = {r["id"]: signals.for_lead(r, now, today, th) for r in rows}
     return render_template(
         "leads/board.html", columns=columns, hidden=hidden, totals=totals, period=period, periods=BOARD_PERIODS,
+        f=f, filter_args={k: ("1" if v is True else v) for k, v in f.items() if v},
+        staff=_staff(db), sources=L.SOURCES, filter_periods=BOARD_FILTER_PERIODS,
         summary=L.services_summary(db, ids), sig=sig,
         durations=_durations(db, [r["id"] for r in rows if r["status"] in ("new", "contacted")]),
         masters=_masters(db), today=today, reject_presets=L.REJECT_PRESETS, methods=L.METHODS, now=now)
@@ -135,16 +201,8 @@ def table():
         where.append("l.created_at < ?")
         params.append(range_utc(d_to, d_to)[1])
     if f["q"]:
-        cond = ["c.name_search LIKE ?"]
-        params_q = [f"%{f['q'].casefold()}%"]
-        digits = phones.search_digits(f["q"])
-        if len(digits) >= 3:
-            cond.append("c.phone LIKE ?")
-            params_q.append(f"%{digits}%")
-        if f["q"].lstrip("#").isdigit():
-            cond.append("l.id = ?")
-            params_q.append(int(f["q"].lstrip("#")))
-        where.append("(" + " OR ".join(cond) + ")")
+        cond, params_q = search_condition(f["q"])
+        where.append(cond)
         params.extend(params_q)
     sql_where = ("WHERE " + " AND ".join(where)) if where else ""
     total = db.execute(f"SELECT COUNT(*) FROM leads l JOIN clients c ON c.id = l.client_id {sql_where}",
@@ -236,7 +294,7 @@ def detail(lead_id):
         suggested=L.suggested_duration(db, lead_id),
         next_status=statuses.next_status(lead["status"]), prev_status=statuses.prev_status(lead["status"]),
         before_reject=before_reject, flow=statuses.FLOW, today=today_local(),
-        contacts=L.contacts(db, lead_id), channels=L.CONTACT_CHANNELS,
+        contacts=L.contacts(db, lead_id), channels=L.CONTACT_CHANNELS, managers=L.managers(db),
         client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
 
 

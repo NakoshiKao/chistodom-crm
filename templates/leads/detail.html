@@ -223,6 +223,13 @@
       </label>
       <label class="field">{{ t('field.address') }}<input type="text" name="address" maxlength="300" value="{{ lead.address or '' }}" placeholder="{{ t('field.address_ph') }}"></label>
       <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ lead.postal_code or '' }}"></label>
+      <label class="field">{{ t('field.manager') }}
+        <select name="manager_id">
+          <option value="">—</option>
+          {% for m in managers %}<option value="{{ m.id }}" {{ 'selected' if m.id == lead.manager_id }}>{{ m.name }}</option>{% endfor %}
+          {% if lead.manager_id and lead.manager_id not in managers|map(attribute='id')|list %}<option value="{{ lead.manager_id }}" selected>{{ lead.manager_name or '#' ~ lead.manager_id }}</option>{% endif %}
+        </select>
+      </label>
       {% with v=lead, legend=t('wish.label'), hint=False, min_date=None %}{% include "_wish_fields.html" %}{% endwith %}
       <label class="field">{{ t('field.comment') }}<textarea name="comment" rows="3" maxlength="4000">{{ lead.comment or '' }}</textarea></label>
       <button class="btn">{{ t('common.save') }}</button>
