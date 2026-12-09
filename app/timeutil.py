@@ -1,9 +1,9 @@
 """Время: в базе — UTC, на экране — Europe/Berlin."""
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Berlin")
-UTC = timezone.utc
+UTC = UTC
 DB_FMT = "%Y-%m-%d %H:%M:%S"
 
 

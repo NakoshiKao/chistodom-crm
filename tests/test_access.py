@@ -32,7 +32,6 @@ def test_master_sees_only_own_jobs(app, db, manager, master1, master2):
 
 
 def test_master_list_shows_only_own(app, db, manager, master1, master2):
-    from datetime import timedelta
     from app.timeutil import today_local
     day = today_local().isoformat()
     a = make_lead(app, db, name="Kunde Eins", phone="+491701111111")
@@ -104,6 +103,7 @@ def test_open_redirect_blocked(app):
 
 def test_master_period_tabs(app, db, manager, master1):
     from datetime import timedelta
+
     from app.timeutil import today_local
     today = today_local()
     near = make_lead(app, db, name="Kunde Morgen", phone="+491703333333")

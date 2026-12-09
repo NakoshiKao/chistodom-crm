@@ -83,7 +83,8 @@ def parse(conn, stream) -> dict:
             break
         if row is None or all(v in (None, "") for v in row):
             continue
-        get = lambda f: _cell(row[cols[f]]) if f in cols and cols[f] < len(row) else ""  # noqa: E731
+        def get(f, row=row):
+            return _cell(row[cols[f]]) if f in cols and cols[f] < len(row) else ""
         raw_phone = _phone_raw(row[cols["phone"]]) if cols["phone"] < len(row) else ""
         item = {"line": n, "name": get("name")[:120], "phone_raw": raw_phone, "email": get("email")[:200],
                 "address": get("address")[:300], "postal_code": get("postal_code")[:60], "notes": get("notes")[:4000]}

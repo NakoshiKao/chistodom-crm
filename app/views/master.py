@@ -7,9 +7,9 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from app.auth import flash_t, require
 from app.db import get_db
 from app.domain.maps import maps_url
-from app.messages import PERIODS, WEEK_DAYS
 from app.logic import leads as L
 from app.logic.leads import LeadError
+from app.messages import PERIODS, WEEK_DAYS
 from app.timeutil import local, range_utc, today_local
 from app.views.common import fail
 

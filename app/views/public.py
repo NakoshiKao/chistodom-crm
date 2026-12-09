@@ -10,7 +10,8 @@ from datetime import timedelta
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from app import csrf, settings_store as S
+from app import csrf
+from app import settings_store as S
 from app.db import get_db, transaction
 from app.domain import phones, wish
 from app.i18n import LANGS, pick_lang

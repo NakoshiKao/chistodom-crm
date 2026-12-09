@@ -1,5 +1,5 @@
 """Чистая логика: деньги, накладки, переходы статусов, рабочее время, телефоны."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -8,7 +8,7 @@ from app.domain.schedule import conflicts, default_duration
 from app.domain.workhours import WorkHours
 from app.timeutil import TZ
 
-UTC = timezone.utc
+UTC = UTC
 
 
 # ---------- расчёт суммы (тест из ТЗ) ----------

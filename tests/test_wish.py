@@ -10,7 +10,6 @@ from app.timeutil import today_local
 from tests.conftest import make_lead
 from tests.test_public_form import submit
 
-
 # ---------- чистая логика ----------
 
 def test_parse_full_window():

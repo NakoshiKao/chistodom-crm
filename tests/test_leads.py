@@ -1,5 +1,4 @@
 """Воронка заявки через веб: канбан (JSON), история, отказ, накладки, права."""
-import json
 
 from tests.conftest import make_lead
 

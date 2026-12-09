@@ -10,18 +10,18 @@ import argparse
 import os
 import random
 import sys
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.auth import create_user                       # noqa: E402
-from app.config import load_config                     # noqa: E402
-from app.db import connect, migrate                    # noqa: E402
-from app.domain import money                           # noqa: E402
+from app.auth import create_user  # noqa: E402
+from app.config import load_config  # noqa: E402
+from app.db import connect, migrate  # noqa: E402
+from app.domain import money  # noqa: E402
 from app.domain.schedule import conflicts, default_duration  # noqa: E402
-from app.domain.workhours import WorkHours             # noqa: E402
-from app.timeutil import TZ, UTC, to_db, today_local   # noqa: E402
+from app.domain.workhours import WorkHours  # noqa: E402
+from app.timeutil import TZ, UTC, to_db, today_local  # noqa: E402
 
 USERS = [
     ("Katrin Becker", "katrin@chistodom.test", "admin", "de"),
@@ -63,7 +63,7 @@ WH = WorkHours.from_settings("1,2,3,4,5,6", "08:00", "20:00")
 
 
 def pick(weighted):
-    items, weights = zip(*weighted)
+    items, weights = zip(*weighted, strict=True)
     return random.choices(items, weights)[0]
 
 
@@ -139,7 +139,7 @@ def seed(conn, n_leads: int, password: str):
     busy: dict = {}
     conn.execute("BEGIN")
     days_back = 75
-    for k in range(n_leads):
+    for _ in range(n_leads):
         # заявки равномерно по дням, свежие — чуть чаще
         age = int(abs(random.triangular(0, days_back, 0)))
         day = today - timedelta(days=age)
@@ -253,7 +253,7 @@ def bulk(conn, n: int):
     now = datetime.now(UTC)
     used = {r[0] for r in conn.execute("SELECT phone FROM clients WHERE phone IS NOT NULL")}
     conn.execute("BEGIN")
-    for i in range(n):
+    for _ in range(n):
         created = now - timedelta(days=random.randint(400, 1100), minutes=random.randint(0, 1440))
         name = f"{random.choice(FIRST)} {random.choice(LAST)}"
         cid = conn.execute("INSERT INTO clients(name, name_search, phone, postal_code, created_at) VALUES (?, ?, ?, ?, ?)",

@@ -4,6 +4,7 @@
          python worker.py --once   — один проход очереди и напоминаний (для проверки)
 """
 import argparse
+import contextlib
 import logging
 import threading
 import time
@@ -60,10 +61,8 @@ def main():
     sched.add_job(run(jobs.master_digest), "cron", hour=18, minute=0, misfire_grace_time=3600, coalesce=True)
     sched.add_job(run(jobs.owner_summary), "cron", hour=9, minute=0, misfire_grace_time=3600, coalesce=True)
     log.info("worker started")
-    try:
+    with contextlib.suppress(KeyboardInterrupt, SystemExit):
         sched.start()
-    except (KeyboardInterrupt, SystemExit):
-        pass
 
 
 def _poll_forever(app, db_path, token):

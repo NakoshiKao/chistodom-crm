@@ -2,7 +2,7 @@
 import json
 from datetime import timedelta
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
 
 from app.auth import STAFF, flash_t, require, safe_next
 from app.db import get_db
@@ -248,7 +248,7 @@ def save_services(lead_id):
     service_ids = request.form.getlist("service_id")
     quantities = request.form.getlist("quantity")
     lines = []
-    for line_id, sid, q in zip(line_ids, service_ids, quantities):
+    for line_id, sid, q in zip(line_ids, service_ids, quantities, strict=False):   # кривая форма — лишнее отбрасываем
         try:
             qty = float(q.replace(",", "."))
         except ValueError:

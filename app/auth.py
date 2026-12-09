@@ -4,8 +4,7 @@ import time
 from functools import wraps
 
 import bcrypt
-from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template,
-                   request, session, url_for)
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from app.db import get_db
 from app.i18n import LANGS

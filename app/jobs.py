@@ -5,9 +5,8 @@ import logging
 from datetime import timedelta
 from pathlib import Path
 
-from flask import current_app
-
-from app import messages, notify, settings_store as S
+from app import messages, notify
+from app import settings_store as S
 from app.db import transaction
 from app.i18n import translate
 from app.telegram import TelegramError, call, edit_message, send_message

@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import create_app          # noqa: E402
-from app.db import connect          # noqa: E402
+from app import create_app  # noqa: E402
+from app.db import connect  # noqa: E402
 
 LIMIT = 1.0
 

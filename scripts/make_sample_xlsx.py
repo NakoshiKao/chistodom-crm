@@ -34,7 +34,7 @@ def main():
         ws.append(row)
     for cell in ws[1]:
         cell.font = Font(bold=True)
-    for col, width in zip("ABCDEF", (22, 20, 28, 32, 8, 30)):
+    for col, width in zip("ABCDEF", (22, 20, 28, 32, 8, 30), strict=True):
         ws.column_dimensions[col].width = width
     wb.save(out)
     print(out)

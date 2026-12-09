@@ -5,7 +5,8 @@ from datetime import timedelta
 from app import messages, notify, settings_store
 from app.db import transaction
 from app.domain import money, statuses, wish
-from app.domain.schedule import conflicts as slots_conflict, default_duration
+from app.domain.schedule import conflicts as slots_conflict
+from app.domain.schedule import default_duration
 from app.timeutil import from_db, local_to_utc, now_db, parse_date, parse_time, to_db
 
 SOURCES = ("website", "phone", "whatsapp", "telegram", "referral")

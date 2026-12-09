@@ -10,7 +10,6 @@ from app.i18n import load
 from tests.conftest import make_lead
 from tests.test_leads import schedule
 
-
 # ---------- DSGVO ----------
 
 def test_anonymize_keeps_numbers(app, db, admin, manager):

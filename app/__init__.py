@@ -8,7 +8,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app import db
 from app.config import load_config
-from app.i18n import DEFAULT_LANG, LANGS, load as load_lang, translate
+from app.i18n import DEFAULT_LANG, LANGS, translate
+from app.i18n import load as load_lang
 
 csrf = CSRFProtect()
 
@@ -29,8 +30,20 @@ def create_app(overrides: dict | None = None) -> Flask:
     db.init_app(app)
 
     from app import auth
-    from app.views import (clients, dashboard, importer, leads, main, master, profile, public,
-                           schedule, services, settings, users)
+    from app.views import (
+        clients,
+        dashboard,
+        importer,
+        leads,
+        main,
+        master,
+        profile,
+        public,
+        schedule,
+        services,
+        settings,
+        users,
+    )
     for module in (auth, main, leads, clients, schedule, master, services, users, settings,
                    dashboard, public, importer, profile):
         app.register_blueprint(module.bp)
