@@ -68,8 +68,10 @@ def index():
             flash_t("msg.saved")
         return redirect(url_for("settings.index"))
     base = current_app.config["BASE_URL"]
+    from app import mailer
     from app.logic.invoices import is_placeholder
     return render_template("admin/settings.html", s=S.all_(db), base_url=base, company_placeholder=is_placeholder(db),
+                           mail_configured=mailer.configured(), mail_sender=mailer.sender_label(),
                            bot_configured=bool(current_app.config["TELEGRAM_BOT_TOKEN"]),
                            group_code=request.args.get("group_code"))
 
@@ -101,6 +103,33 @@ def company():
         S.set_(db, "inv_note", (request.form.get("inv_note") or "").strip()[:500])
     flash_t("msg.saved")
     return redirect(url_for("settings.index") + "#company")
+
+
+@bp.route("/settings/mail", methods=["POST"])
+@require("admin")
+def mail():
+    """Включить письма клиентам и отправить себе тестовое письмо."""
+    from flask import flash, g
+
+    from app import client_mail, mailer
+    from app.views.common import tr
+    db = get_db()
+    if not mailer.configured():
+        flash_t("mail.status_missing", "error")
+        return redirect(url_for("settings.index") + "#mail")
+    if request.form.get("action") == "test":
+        with transaction(db):
+            mail_id = client_mail.test(db, g.user["email"], g.lang, g.user["id"])
+        sent = mailer.send_pending(db, only_id=mail_id) if mail_id else 0
+        if sent:
+            flash_t("mail.test_sent", email=g.user["email"])
+        else:
+            row = db.execute("SELECT last_error FROM email_outbox WHERE id = ?", (mail_id or 0,)).fetchone()
+            flash({"text": tr("mail.test_failed", error=(row["last_error"] if row else "") or "—")}, "error")
+        return redirect(url_for("settings.index") + "#mail")
+    S.set_(db, "mail_enabled", "1" if request.form.get("mail_enabled") else "0")
+    flash_t("msg.saved")
+    return redirect(url_for("settings.index") + "#mail")
 
 
 @bp.route("/settings/telegram-group", methods=["POST"])

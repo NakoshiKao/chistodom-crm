@@ -7,4 +7,7 @@
   <label class="field">{{ t('field.postal_code') }}<input type="text" name="postal_code" maxlength="60" value="{{ values.postal_code or '' }}"></label>
 </div>
 <label class="field">{{ t('field.address') }}<input type="text" name="address" maxlength="300" value="{{ values.address or '' }}" placeholder="{{ t('field.address_ph') }}"></label>
+<label class="field">{{ t('field.mail_lang') }}
+  <select name="lang">{% for l in ('de', 'ru') %}<option value="{{ l }}"{{ ' selected' if (values.lang or 'de') == l }}>{{ l|upper }}</option>{% endfor %}</select>
+</label>
 <label class="field">{{ t('field.notes') }}<textarea name="notes" rows="3" maxlength="4000">{{ values.notes or '' }}</textarea></label>

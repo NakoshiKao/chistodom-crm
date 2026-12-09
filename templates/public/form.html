@@ -26,6 +26,10 @@
       <input type="tel" name="phone" required autocomplete="tel" value="{{ values.phone or '' }}" placeholder="0176 1234567">
     </label>
   </div>
+  <label class="field">{{ t('form.email') }}
+    <input type="email" name="email" maxlength="200" autocomplete="email" value="{{ values.email or '' }}" placeholder="name@beispiel.de">
+    <small class="muted">{{ t('form.email_hint') }}</small>
+  </label>
   <label class="field">{{ t('form.district') }} *
     <input type="text" name="postal_code" required maxlength="60" autocomplete="postal-code" value="{{ values.postal_code or '' }}" placeholder="28195 / Schwachhausen">
   </label>

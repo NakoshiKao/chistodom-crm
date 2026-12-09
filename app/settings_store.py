@@ -30,6 +30,8 @@ DEFAULTS = {
     "inv_vat_rate": "19",
     "inv_payment_days": "14",
     "inv_note": "Vielen Dank für Ihren Auftrag!",
+    "mail_enabled": "0",            # письма клиентам: включает владелец, когда почта настроена
+    "job_last_client_reminders": "",
     "tg_group_chat_id": "",
     "tg_group_title": "",
     "tg_group_lang": "de",

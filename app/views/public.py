@@ -10,7 +10,7 @@ from datetime import timedelta
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from app import csrf
+from app import csrf, mailer
 from app import settings_store as S
 from app.db import get_db, transaction
 from app.domain import phones, wish
@@ -86,6 +86,7 @@ def form():
     name = values.get("name", "").strip()[:120]
     phone = phones.normalize(values.get("phone"))
     district = values.get("postal_code", "").strip()[:60]
+    email = values.get("email", "").strip()[:200]
     comment = values.get("comment", "").strip()[:2000]
     service_ids = [int(s) for s in request.form.getlist("services") if s.isdigit()]
     if not name:
@@ -94,6 +95,8 @@ def form():
         errors.append("form.err_phone")
     if not district:
         errors.append("form.err_district")
+    if email and not mailer.valid(email):
+        errors.append("form.err_email")
     if not service_ids:
         errors.append("form.err_services")
     try:
@@ -122,7 +125,9 @@ def form():
             delete_photos(current_app.config["UPLOAD_DIR"], saved)
             abort(429)
         db.execute("INSERT INTO form_hits(ip, created_at) VALUES (?, ?)", (ip, now_db()))
-        client_id, _ = L.find_or_create_client(db, name=name, phone=phone, postal_code=district)
+        client_id, _ = L.find_or_create_client(db, name=name, phone=phone, postal_code=district, email=email or None)
+        # на каком языке заполнили форму — на том и письма (если язык ещё не выбран)
+        db.execute("UPDATE clients SET lang = COALESCE(lang, ?) WHERE id = ?", (g.lang, client_id))
         L.create_lead(db, client_id=client_id, source="website", services=[(s, 1) for s in service_ids],
                       comment=comment or None, postal_code=district, **wish_fields, photos=saved,
                       notify_group=True, group_lang=S.get(db, "tg_group_lang"))

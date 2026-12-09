@@ -2,7 +2,7 @@
 import json
 from datetime import timedelta
 
-from app import messages, notify, settings_store
+from app import client_mail, messages, notify, settings_store
 from app.db import transaction
 from app.domain import money, statuses, wish
 from app.domain.schedule import conflicts as slots_conflict
@@ -374,6 +374,8 @@ def change_status(conn, lead_id: int, target: str, user, data: dict | None = Non
         if "scheduled" in passed and not going_back:
             notify.to_user(conn, merged["master_id"],
                            messages.assigned(conn, lead_id, _master_lang(conn, merged["master_id"])))
+        if target == "scheduled":
+            client_mail.appointment(conn, lead_id, user["id"])     # клиенту — подтверждение с .ics (если почта включена)
     return {"status": target, "steps": steps}
 
 
@@ -405,6 +407,7 @@ def reschedule(conn, lead_id: int, user, data: dict) -> dict:
             notify.to_user(conn, master_id, messages.assigned(conn, lead_id, _master_lang(conn, master_id)))
             if old_master:
                 notify.to_user(conn, old_master, messages.unassigned(conn, lead, _master_lang(conn, old_master)))
+        client_mail.appointment(conn, lead_id, user["id"])     # новое время — клиенту письмо «Termin verschoben»
     return {"status": "scheduled"}
 
 

@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
 
+from app import mailer
 from app import settings_store as S
 from app.auth import STAFF, flash_t, require, safe_next
 from app.db import get_db
@@ -346,6 +347,7 @@ def detail(lead_id):
         contacts=L.contacts(db, lead_id), channels=L.CONTACT_CHANNELS, managers=L.managers(db),
         job_photos=P.job_photos(db, lead_id), can_upload=lead["status"] in ("scheduled", "done", "paid"),
         invoices=lead_invoices(db, lead_id), invoice_placeholder=is_placeholder(db),
+        emails=mailer.for_lead(db, lead_id), mail_ready=mailer.ready(db),
         client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
 
 

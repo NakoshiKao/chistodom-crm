@@ -24,7 +24,7 @@ def clean_fields(data: dict) -> dict:
     email = (data.get("email") or "").strip()[:200] or None
     if email and ("@" not in email or " " in email):
         raise ClientError("bad_email")
-    return {
+    out = {
         "name": name,
         "name_search": name.casefold(),
         "phone": phone,
@@ -33,6 +33,9 @@ def clean_fields(data: dict) -> dict:
         "postal_code": (data.get("postal_code") or "").strip()[:60] or None,
         "notes": (data.get("notes") or "").strip()[:4000] or None,
     }
+    if data.get("lang") in ("de", "ru"):        # язык писем клиенту
+        out["lang"] = data["lang"]
+    return out
 
 
 def save_client(conn, data: dict, client_id: int | None = None, user_id: int | None = None) -> int:
@@ -97,5 +100,10 @@ def anonymize(conn, client_id: int, upload_dir) -> None:
         audit.forget_client(conn, client_id)
         conn.execute("UPDATE lead_contacts SET note = NULL WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?)",
                      (client_id,))
+        # письма: адрес и текст стираем, неотправленные больше не уйдут
+        conn.execute(
+            "UPDATE email_outbox SET to_addr = '', subject = '', body = '', attachments = '[]', "
+            "failed_at = CASE WHEN sent_at IS NULL AND failed_at IS NULL THEN ? ELSE failed_at END "
+            "WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?)", (now_db(), client_id))
     # Отправленные сообщения Telegram worker сам стирает из outbox через 7 дней.
     delete_photos(upload_dir, photos)

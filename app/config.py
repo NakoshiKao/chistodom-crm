@@ -40,6 +40,16 @@ def load_config(overrides: dict | None = None) -> dict:
         "TMP_DIR": data_dir / "tmp",
         "BASE_URL": os.environ.get("BASE_URL", "http://127.0.0.1:5000").rstrip("/"),
         "TELEGRAM_BOT_TOKEN": os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(),
+        # Письма клиентам. Пока почтовый ящик не выбран — пусто, и письма не отправляются и не копятся.
+        # MAIL_BACKEND=log — вместо отправки писать в logs/mail.log (для проверки на своём компьютере).
+        "SMTP_HOST": os.environ.get("SMTP_HOST", "").strip(),
+        "SMTP_PORT": int(os.environ.get("SMTP_PORT", "587") or 587),
+        "SMTP_SECURITY": os.environ.get("SMTP_SECURITY", "starttls").strip().lower(),   # starttls / ssl
+        "SMTP_USER": os.environ.get("SMTP_USER", "").strip(),
+        "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD", ""),
+        "MAIL_FROM": os.environ.get("MAIL_FROM", "").strip(),        # «ChistoDom <info@example.de>»
+        "MAIL_REPLY_TO": os.environ.get("MAIL_REPLY_TO", "").strip(),
+        "MAIL_BACKEND": os.environ.get("MAIL_BACKEND", "smtp").strip().lower(),
         "BEHIND_PROXY": _flag("BEHIND_PROXY"),
         "SESSION_COOKIE_SECURE": _flag("SESSION_COOKIE_SECURE"),
         "SESSION_COOKIE_HTTPONLY": True,

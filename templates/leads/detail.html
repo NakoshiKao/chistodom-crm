@@ -266,6 +266,12 @@
         <span class="money">{{ eur(inv.total_cents) }}</span>
         {% if inv.cancelled_by %}<span class="tag danger">{{ t('inv.cancelled_tag') }}</span>{% endif %}
         <a class="small" href="{{ url_for('invoices.pdf', invoice_id=inv.id, download=1) }}">{{ t('inv.download') }}</a>
+        {% if mail_ready and lead.client_email %}
+        <form method="post" action="{{ url_for('invoices.email', invoice_id=inv.id) }}" class="inline" data-confirm="{{ t('mail.invoice_confirm', email=lead.client_email) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="linklike small">✉ {{ t('mail.send_invoice') }}</button>
+        </form>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
@@ -287,6 +293,29 @@
         <button class="btn primary">{{ t('inv.issue') }}</button>
         <span class="muted small">{{ t('inv.issue_hint') }}</span>
       </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# ---------- Письма клиенту ---------- #}
+  {% if emails or (mail_ready and lead.status in ('scheduled', 'done', 'paid')) %}
+  <section class="card stack" id="emails">
+    <h2>{{ t('mail.lead_title') }}</h2>
+    {% if not lead.client_email %}<p class="muted small">{{ t('mail.no_email_hint') }}</p>{% endif %}
+    {% if emails %}
+    <ul class="list compact mail-list">
+      {% for m in emails %}
+      <li>
+        <b>{{ t('mail.kind_' + m.kind) }}</b>{% if m.kind == 'invoice' %} {{ m.ref }}{% endif %}
+        <span class="muted small">{{ m.to_addr }} · {{ dt(m.created_at) }}</span>
+        {% if m.sent_at %}<span class="tag ok">{{ t('mail.sent') }}</span>
+        {% elif m.failed_at %}<span class="tag danger" title="{{ m.last_error or '' }}">{{ t('mail.failed') }}</span>
+        {% else %}<span class="tag">{{ t('mail.pending') }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif mail_ready %}
+    <p class="muted small">{{ t('mail.none_yet') }}</p>
     {% endif %}
   </section>
   {% endif %}

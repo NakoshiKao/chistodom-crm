@@ -50,6 +50,23 @@ def storno(invoice_id):
     return redirect(url_for("leads.detail", lead_id=inv["lead_id"]) + "#invoices")
 
 
+@bp.route("/invoices/<int:invoice_id>/email", methods=["POST"])
+@require(*STAFF)
+def email(invoice_id):
+    from app import client_mail, mailer
+    db = get_db()
+    inv = db.execute("SELECT lead_id, number FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+    if inv is None:
+        abort(404)
+    if not mailer.ready(db):
+        flash_t("mail.not_ready", "error")
+    elif client_mail.invoice(db, invoice_id, g.user["id"]):
+        flash_t("mail.invoice_queued", number=inv["number"])
+    else:
+        flash_t("mail.no_client_email", "error")
+    return redirect(url_for("leads.detail", lead_id=inv["lead_id"]) + "#invoices")
+
+
 @bp.route("/invoices/<int:invoice_id>.pdf")
 @require(*STAFF)
 def pdf(invoice_id):

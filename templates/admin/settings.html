@@ -60,6 +60,24 @@
     <div><button class="btn primary">{{ t('common.save') }}</button> <a class="btn ghost" href="{{ url_for('invoices.index') }}">{{ t('inv.list_title') }}</a></div>
   </form>
 
+  <section class="card stack" id="mail">
+    <h2>{{ t('mail.settings_title') }}</h2>
+    {% if mail_configured %}
+      <p class="small">{{ t('mail.status_ok', sender=mail_sender or 'mail.log') }}</p>
+    {% else %}
+      <div class="flash flash-info">{{ t('mail.status_missing') }}</div>
+    {% endif %}
+    <p class="muted small">{{ t('mail.settings_hint') }}</p>
+    <form method="post" action="{{ url_for('settings.mail') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="check"><input type="checkbox" name="mail_enabled" value="1"{{ ' checked' if s.mail_enabled == '1' }}{{ ' disabled' if not mail_configured }}> <span>{{ t('mail.enabled') }}</span></label>
+      <div class="row-actions">
+        <button class="btn primary" name="action" value="save"{{ ' disabled' if not mail_configured }}>{{ t('common.save') }}</button>
+        <button class="btn" name="action" value="test"{{ ' disabled' if not mail_configured }}>{{ t('mail.test_btn', email=g.user.email) }}</button>
+      </div>
+    </form>
+  </section>
+
   <section class="card stack">
     <h2>{{ t('settings.import') }}</h2>
     <p class="small">{{ t('settings.import_hint') }}</p>

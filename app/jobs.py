@@ -120,6 +120,34 @@ def owner_summary(conn, today=None) -> int:
     return len(admins)
 
 
+# ---------- письма клиентам ----------
+
+def flush_email(conn) -> int:
+    """Раз в минуту: отправить очередь писем (если почта настроена)."""
+    from app import mailer
+    return mailer.send_pending(conn)
+
+
+def client_reminders(conn, today=None) -> int:
+    """18:00 — клиентам с выездом завтра напоминание по email (один раз на это время выезда)."""
+    from app import client_mail, mailer
+    from app.timeutil import range_utc
+    today = today or today_local()
+    if S.get(conn, "job_last_client_reminders") == today.isoformat() or not mailer.ready(conn):
+        return 0
+    tomorrow = today + timedelta(days=1)
+    start, end = range_utc(tomorrow, tomorrow)
+    rows = conn.execute("SELECT id FROM leads WHERE status = 'scheduled' AND scheduled_at >= ? AND scheduled_at < ?",
+                        (start, end)).fetchall()
+    count = 0
+    with transaction(conn):
+        for r in rows:
+            if client_mail.reminder(conn, r["id"]):
+                count += 1
+        S.set_(conn, "job_last_client_reminders", today.isoformat())
+    return count
+
+
 # ---------- входящие сообщения боту: привязка мастеров и группы ----------
 
 def _use_code(conn, code: str, purpose: str):

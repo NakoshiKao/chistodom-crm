@@ -46,6 +46,7 @@ def main():
     if args.once:
         run(jobs.check_reminders)()
         run(jobs.flush_outbox, token, log_dir)()
+        run(jobs.flush_email)()
         return
 
     if token:
@@ -60,6 +61,8 @@ def main():
     sched.add_job(run(jobs.check_reminders), "interval", seconds=30, max_instances=1, coalesce=True)
     sched.add_job(run(jobs.master_digest), "cron", hour=18, minute=0, misfire_grace_time=3600, coalesce=True)
     sched.add_job(run(jobs.owner_summary), "cron", hour=9, minute=0, misfire_grace_time=3600, coalesce=True)
+    sched.add_job(run(jobs.flush_email), "interval", seconds=60, max_instances=1, coalesce=True)
+    sched.add_job(run(jobs.client_reminders), "cron", hour=18, minute=0, misfire_grace_time=3600, coalesce=True)
     log.info("worker started")
     with contextlib.suppress(KeyboardInterrupt, SystemExit):
         sched.start()

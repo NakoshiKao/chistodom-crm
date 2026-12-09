@@ -190,6 +190,11 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 .inv-off b, .inv-off .money, tr.inv-off td:nth-child(5) { text-decoration: line-through; color: var(--muted); }
 .inv-storno summary { cursor: pointer; color: var(--muted); }
 .inv-storno form { margin-top: .5rem; }
+form.inline { display: inline; }
+.linklike { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
+.linklike:hover { text-decoration: underline; }
+.row-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.mail-list li { display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
