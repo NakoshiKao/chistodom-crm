@@ -149,6 +149,12 @@
   "sig.payment_open": "Zahlung offen seit {n} Tagen",
   "sig.payment_open_one": "Zahlung offen seit 1 Tag",
   "board.more": "+ {n} weitere in der Tabelle",
+  "board.col_collapse": "Spalte einklappen",
+  "board.col_expand": "Spalte ausklappen",
+  "board.period": "Zeitraum",
+  "board.period_7": "7 Tage",
+  "board.period_30": "30 Tage",
+  "board.period_all": "Alle",
 
   "leads.new": "Neue Anfrage",
   "leads.create": "Anfrage anlegen",

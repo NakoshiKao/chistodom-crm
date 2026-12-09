@@ -18,7 +18,7 @@ from app.views.common import fail, form_data, int_arg, tr, wants_json
 bp = Blueprint("leads", __name__)
 
 BOARD_COLUMNS = statuses.FLOW + [statuses.REJECTED]
-BOARD_CLOSED_LIMIT = 50
+BOARD_CLOSED_LIMIT = 100     # карточек в колонках Bezahlt / Absage; остальные — в таблице
 
 
 def _masters(db):
@@ -44,20 +44,33 @@ def _durations(db, ids) -> dict:
     return out
 
 
+BOARD_OPEN = ("new", "contacted", "scheduled", "done")
+BOARD_PERIODS = {"7": 7, "30": 30, "all": None}     # Bezahlt / Absage на доске: за сколько дней
+# Сумма в колонке: у выполненных и оплаченных — фактическая, у остальных — по услугам
+CARD_CENTS_SQL = ("CASE WHEN l.status IN ('done', 'paid') AND l.paid_cents IS NOT NULL "
+                  "THEN l.paid_cents ELSE l.total_cents END")
+BOARD_SELECT = (
+    "SELECT l.id, l.status, l.source, l.created_at, l.scheduled_at, l.duration_min, l.total_cents, "
+    "l.paid_cents, l.postal_code, l.reminder_sent_at, l.reject_reason, l.paid_at, l.rejected_at, "
+    "l.completed_at, l.status_changed_at, l.last_contact_at, l.next_contact_on, "
+    f"{CARD_CENTS_SQL} AS card_cents, "
+    "c.name AS client_name, c.phone AS client_phone, u.name AS master_name "
+    "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id ")
+CLOSED_DATE = {"paid": "paid_at", "rejected": "rejected_at"}
+
+
 @bp.route("/leads/board")
 @require(*STAFF)
 def board():
     db = get_db()
-    since = to_db(now_utc() - timedelta(days=30))
-    rows = db.execute(
-        "SELECT l.id, l.status, l.source, l.created_at, l.scheduled_at, l.duration_min, l.total_cents, "
-        "l.paid_cents, l.postal_code, l.reminder_sent_at, l.reject_reason, l.paid_at, l.rejected_at, "
-        "l.completed_at, l.status_changed_at, l.last_contact_at, l.next_contact_on, "
-        "c.name AS client_name, c.phone AS client_phone, u.name AS master_name "
-        "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id "
-        "WHERE l.status IN ('new', 'contacted', 'scheduled', 'done') "
-        "OR (l.status = 'paid' AND l.paid_at >= ?) OR (l.status = 'rejected' AND l.rejected_at >= ?)",
-        (since, since)).fetchall()
+    period = request.args.get("closed", "7")
+    if period not in BOARD_PERIODS:
+        period = "7"
+    days = BOARD_PERIODS[period]
+    since = to_db(now_utc() - timedelta(days=days)) if days else "0000"
+
+    marks = ",".join("?" * len(BOARD_OPEN))
+    rows = db.execute(BOARD_SELECT + f"WHERE l.status IN ({marks})", BOARD_OPEN).fetchall()
     columns = {s: [] for s in BOARD_COLUMNS}
     for r in rows:
         columns[r["status"]].append(r)
@@ -65,20 +78,29 @@ def board():
     columns["contacted"].sort(key=lambda r: r["created_at"])
     columns["scheduled"].sort(key=lambda r: r["scheduled_at"] or "")
     columns["done"].sort(key=lambda r: r["scheduled_at"] or "")
-    columns["paid"].sort(key=lambda r: r["paid_at"] or "", reverse=True)
-    columns["rejected"].sort(key=lambda r: r["rejected_at"] or "", reverse=True)
-    hidden = {s: max(0, len(columns[s]) - BOARD_CLOSED_LIMIT) for s in ("paid", "rejected")}
-    for s in ("paid", "rejected"):
-        columns[s] = columns[s][:BOARD_CLOSED_LIMIT]
-    ids = [r["id"] for r in rows]
+    for st, col in CLOSED_DATE.items():   # закрытые: самые свежие сверху, не больше лимита на экране
+        columns[st] = db.execute(BOARD_SELECT + f"WHERE l.status = ? AND l.{col} >= ? ORDER BY l.{col} DESC LIMIT ?",
+                                 (st, since, BOARD_CLOSED_LIMIT)).fetchall()
+
+    # Точные количество и сумма по колонкам (закрытые — за выбранный период)
+    totals = {s: {"count": 0, "cents": 0} for s in BOARD_COLUMNS}
+    agg = db.execute(
+        f"SELECT l.status, COUNT(*) AS n, COALESCE(SUM({CARD_CENTS_SQL}), 0) AS cents FROM leads l "
+        f"WHERE l.status IN ({marks}) OR (l.status = 'paid' AND l.paid_at >= ?) "
+        f"OR (l.status = 'rejected' AND l.rejected_at >= ?) GROUP BY l.status", (*BOARD_OPEN, since, since))
+    for r in agg:
+        totals[r["status"]] = {"count": r["n"], "cents": r["cents"]}
+    hidden = {s: max(0, totals[s]["count"] - len(columns[s])) for s in CLOSED_DATE}
+
+    ids = [r["id"] for col in columns.values() for r in col]
     now, today = now_utc(), today_local()
     th = signals.Thresholds.from_settings(lambda key: S.get_int(db, key))
-    sig = {r["id"]: signals.for_lead(r, now, today, th) for r in rows if r["status"] in ("new", "contacted", "scheduled", "done")}
+    sig = {r["id"]: signals.for_lead(r, now, today, th) for r in rows}
     return render_template(
-        "leads/board.html", columns=columns, hidden=hidden, summary=L.services_summary(db, ids), sig=sig,
+        "leads/board.html", columns=columns, hidden=hidden, totals=totals, period=period, periods=BOARD_PERIODS,
+        summary=L.services_summary(db, ids), sig=sig,
         durations=_durations(db, [r["id"] for r in rows if r["status"] in ("new", "contacted")]),
-        masters=_masters(db), today=today_local(), reject_presets=L.REJECT_PRESETS, methods=L.METHODS,
-        now=now_utc())
+        masters=_masters(db), today=today, reject_presets=L.REJECT_PRESETS, methods=L.METHODS, now=now)
 
 
 @bp.route("/leads")

@@ -149,6 +149,12 @@
   "sig.payment_open": "Не оплачено {n} дн.",
   "sig.payment_open_one": "Не оплачено 1 дн.",
   "board.more": "+ ещё {n} в таблице",
+  "board.col_collapse": "Свернуть колонку",
+  "board.col_expand": "Развернуть колонку",
+  "board.period": "Период",
+  "board.period_7": "7 дней",
+  "board.period_30": "30 дней",
+  "board.period_all": "Все",
 
   "leads.new": "Новая заявка",
   "leads.create": "Создать заявку",

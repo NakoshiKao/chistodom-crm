@@ -11,17 +11,36 @@
 
   function card(id) { return board.querySelector('.kcard[data-id="' + id + '"]'); }
 
-  function updateCounts() {
-    board.querySelectorAll(".col").forEach(function (col) {
-      var count = col.querySelector("[data-count]");
-      var n = col.querySelectorAll(".kcard").length;
-      if (count) count.textContent = n + (count.textContent.indexOf("+") >= 0 ? "+" : "");
-    });
+  // ----- количество и сумма в заголовках колонок -----
+  // Сервер считает точно (у закрытых колонок — за выбранный период); при перемещении правим на одну карточку.
+  function eur(cents) {
+    var neg = cents < 0, abs = Math.abs(Math.round(cents));
+    var euros = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    var rest = String(abs % 100);
+    return (neg ? "-" : "") + euros + "," + (rest.length < 2 ? "0" + rest : rest) + "\u00a0€";   // как на сервере: неразрывный пробел
+  }
+
+  function cardCents(el, status) {
+    var paid = el.dataset.paidCents;
+    if ((status === "done" || status === "paid") && paid !== "" && paid !== undefined) return Number(paid);
+    return Number(el.dataset.totalCents || 0);
+  }
+
+  function addToColumn(status, count, cents) {
+    var col = board.querySelector('.col[data-status="' + status + '"]');
+    if (!col) return;
+    var c = col.querySelector("[data-count]"), s = col.querySelector("[data-sum]");
+    var n = Number(c.dataset.count) + count, sum = Number(s.dataset.sum) + cents;
+    c.dataset.count = n; c.textContent = n;
+    s.dataset.sum = sum; s.textContent = eur(sum);
   }
 
   function placeCard(el, status) {
     var body = board.querySelector('.col-body[data-drop="' + status + '"]');
     if (!body) return;
+    var from = el.dataset.status;
+    addToColumn(from, -1, -cardCents(el, from));
+    addToColumn(status, 1, cardCents(el, status));
     el.dataset.status = status;
     body.insertBefore(el, body.firstChild);
     var sel = el.querySelector("select[data-move]");
@@ -34,8 +53,41 @@
     el.classList.remove("sig-warn", "sig-danger");
     var sig = el.querySelector(".kcard-sig");
     if (sig) sig.remove();
-    updateCounts();
+    var col = body.closest(".col");
+    if (col && col.classList.contains("collapsed")) setCollapsed(col, false);
   }
+
+  // ----- сворачивание колонок (запоминается на этом устройстве) -----
+  var KEY = "chistodom-board-collapsed";
+  function loadCollapsed() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; }
+  }
+  function saveCollapsed() {
+    var list = [];
+    board.querySelectorAll(".col.collapsed").forEach(function (c) { list.push(c.dataset.status); });
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* приватный режим */ }
+  }
+  function setCollapsed(col, on) {
+    col.classList.toggle("collapsed", on);
+    var btn = col.querySelector("[data-col-toggle]");
+    if (btn) {
+      btn.setAttribute("aria-expanded", on ? "false" : "true");
+      var label = on ? btn.dataset.labelExpand : btn.dataset.labelCollapse;
+      btn.title = label;
+      btn.setAttribute("aria-label", label + ": " + col.querySelector(".col-name").textContent);
+    }
+  }
+  loadCollapsed().forEach(function (st) {
+    var col = board.querySelector('.col[data-status="' + st + '"]');
+    if (col) setCollapsed(col, true);
+  });
+  board.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-col-toggle]");
+    if (!btn) return;
+    var col = btn.closest(".col");
+    setCollapsed(col, !col.classList.contains("collapsed"));
+    saveCollapsed();
+  });
 
   function openDialog(el, target, sections, message) {
     form.reset();
@@ -122,8 +174,15 @@
     dragged = null;
     board.querySelectorAll(".drop-over").forEach(function (b) { b.classList.remove("drop-over"); });
   });
+  function dropTarget(e) {
+    if (!e.target.closest) return null;
+    var body = e.target.closest(".col-body");
+    if (body) return body;
+    var col = e.target.closest(".col.collapsed");
+    return col ? col.querySelector(".col-body") : null;
+  }
   board.addEventListener("dragover", function (e) {
-    var body = e.target.closest && e.target.closest(".col-body");
+    var body = dropTarget(e);
     if (!body || !dragged) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
@@ -135,7 +194,7 @@
     if (body && !body.contains(e.relatedTarget)) body.classList.remove("drop-over");
   });
   board.addEventListener("drop", function (e) {
-    var body = e.target.closest && e.target.closest(".col-body");
+    var body = dropTarget(e);
     if (!body || !dragged) return;
     e.preventDefault();
     body.classList.remove("drop-over");

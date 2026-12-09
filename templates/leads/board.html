@@ -25,17 +25,22 @@
 
 <div class="board" id="board">
 {% for st, cards in columns.items() %}
+  {% set tot = totals[st] %}
   <section class="col" data-status="{{ st }}">
     <header class="col-head st-{{ st }}">
-      <span>{{ t('status.' + st) }}</span>
-      <span class="count" data-count>{{ cards|length }}{% if hidden.get(st) %}+{% endif %}</span>
+      <span class="col-name">{{ t('status.' + st) }}</span>
+      <span class="count"><b data-count="{{ tot.count }}">{{ tot.count }}</b><span class="col-sum"> · <span data-sum="{{ tot.cents }}">{{ eur(tot.cents) }}</span></span></span>
+      <button type="button" class="col-toggle" data-col-toggle aria-expanded="true"
+              title="{{ t('board.col_collapse') }}" aria-label="{{ t('board.col_collapse') }}: {{ t('status.' + st) }}"
+              data-label-collapse="{{ t('board.col_collapse') }}" data-label-expand="{{ t('board.col_expand') }}"><span aria-hidden="true">‹</span></button>
     </header>
     <div class="col-body" data-drop="{{ st }}">
       {% for c in cards %}
       {% set s = sig.get(c.id) %}
       <article class="kcard{% if s and s.level %} sig-{{ s.level }}{% endif %}" draggable="true"
                data-id="{{ c.id }}" data-status="{{ c.status }}" data-duration="{{ durations.get(c.id, 60) }}"
-               data-total="{{ cents_input(c.total_cents) }}">
+               data-total="{{ cents_input(c.total_cents) }}" data-total-cents="{{ c.total_cents or 0 }}"
+               data-paid-cents="{{ c.paid_cents if c.paid_cents is not none else '' }}">
         <div class="kcard-top">
           <a href="{{ url_for('leads.detail', lead_id=c.id) }}" class="kcard-title">{{ c.client_name }}</a>
           <span class="muted small">#{{ c.id }}</span>
@@ -82,6 +87,16 @@
         <a class="more" href="{{ url_for('leads.table', status=st) }}">{{ t('board.more', n=hidden[st]) }}</a>
       {% endif %}
     </div>
+    {% if st in ('paid', 'rejected') %}
+    <footer class="col-foot">
+      <span class="muted small">{{ t('board.period') }}:</span>
+      <nav class="seg-links small" aria-label="{{ t('board.period') }}">
+        {% for key in periods %}
+          <a href="{{ url_for('leads.board', closed=key) if key != '7' else url_for('leads.board') }}" class="{{ 'active' if key == period }}"{% if key == period %} aria-current="true"{% endif %}>{{ t('board.period_' + key) }}</a>
+        {% endfor %}
+      </nav>
+    </footer>
+    {% endif %}
   </section>
 {% endfor %}
 </div>
