@@ -59,3 +59,52 @@ def delete_photos(upload_dir: Path, rels) -> None:
         path = photo_path(upload_dir, rel)
         if path:
             path.unlink(missing_ok=True)
+
+# ---------- фото мастера «до / после» (таблица lead_photos) ----------
+
+PHOTO_KINDS = ("before", "after")
+
+
+def job_photos(conn, lead_id: int) -> dict:
+    """{'before': [...], 'after': [...]} — только не скрытые, по порядку загрузки."""
+    out = {k: [] for k in PHOTO_KINDS}
+    for r in conn.execute("SELECT p.*, u.name AS user_name FROM lead_photos p LEFT JOIN users u ON u.id = p.user_id "
+                          "WHERE p.lead_id = ? AND p.removed_at IS NULL ORDER BY p.id", (lead_id,)):
+        out[r["kind"]].append(r)
+    return out
+
+
+def add_job_photos(conn, lead_id: int, kind: str, streams, *, upload_dir: Path, max_bytes: int, max_count: int,
+                   user_id: int | None) -> int:
+    """Сохраняет файлы и пишет их в lead_photos. Всё или ничего: при ошибке уже сохранённые файлы стираются."""
+    from app.db import transaction
+    from app.timeutil import now_db
+    if kind not in PHOTO_KINDS:
+        raise PhotoError("photo_kind")
+    streams = list(streams)
+    if not streams:
+        raise PhotoError("photo_none")
+    have = conn.execute("SELECT COUNT(*) FROM lead_photos WHERE lead_id = ? AND kind = ? AND removed_at IS NULL",
+                        (lead_id, kind)).fetchone()[0]
+    if have + len(streams) > max_count:
+        raise PhotoError("photo_count")
+    saved = []
+    try:
+        for stream in streams:
+            saved.append(save_photo(stream, upload_dir, max_bytes))
+        with transaction(conn):
+            now = now_db()
+            for rel in saved:
+                conn.execute("INSERT INTO lead_photos(lead_id, kind, path, user_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                             (lead_id, kind, rel, user_id, now))
+    except Exception:
+        delete_photos(upload_dir, saved)
+        raise
+    return len(saved)
+
+
+def hide_job_photo(conn, photo_id: int, user_id: int | None) -> None:
+    """Ошибочное фото скрывается, файл и запись остаются."""
+    from app.timeutil import now_db
+    conn.execute("UPDATE lead_photos SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL",
+                 (now_db(), user_id, photo_id))

@@ -1,0 +1,41 @@
+{# Фото мастера «до / после». Нужны: lead, job_photos, can_upload. Используется в заявке менеджера и у мастера. #}
+<section class="card job-photos" id="photos">
+  <h2>{{ t('photo.title') }}</h2>
+  <div class="jp-grid">
+    {% for kind in ('before', 'after') %}
+    {% set items = job_photos[kind] %}
+    <div class="jp-col">
+      <h3>{{ t('photo.' + kind) }} <span class="muted">({{ items|length }})</span></h3>
+      {% if items %}
+      <div class="photos">
+        {% for p in items %}
+        <figure class="jp-item">
+          <a href="{{ url_for('main.job_photo', photo_id=p.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('main.job_photo', photo_id=p.id) }}" alt="{{ t('photo.' + kind) }} {{ loop.index }}" loading="lazy"></a>
+          {% if g.user.role in ('admin', 'manager') or (p.user_id == g.user.id and lead.status != 'paid') %}
+          <form method="post" action="{{ url_for('main.job_photo_hide', lead_id=lead.id, photo_id=p.id) }}" data-confirm="{{ t('photo.hide_confirm') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="jp-hide" title="{{ t('photo.hide') }}" aria-label="{{ t('photo.hide') }}">×</button>
+          </form>
+          {% endif %}
+        </figure>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted small">{{ t('photo.none') }}</p>
+      {% endif %}
+      {% if can_upload %}
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('main.job_photos_upload', lead_id=lead.id) }}" class="jp-upload" data-photo-upload>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <label class="btn jp-pick">📷 {{ t('photo.add_' + kind) }}
+          <input type="file" name="photos" accept="image/*" multiple required>
+        </label>
+        <button class="btn jp-send">{{ t('photo.upload') }}</button>
+        <span class="muted small jp-status" aria-live="polite"></span>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<script src="{{ url_for('static', filename='js/photos.js') }}" defer></script>

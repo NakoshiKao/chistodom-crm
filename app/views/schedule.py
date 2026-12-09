@@ -3,8 +3,10 @@ from datetime import timedelta
 
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
+from app import settings_store as S
 from app.auth import STAFF, flash_t, require
 from app.db import get_db
+from app.domain.maps import day_route
 from app.logic import leads as L
 from app.logic.leads import LeadError
 from app.timeutil import local, parse_date, range_utc, today_local
@@ -49,6 +51,14 @@ def index():
         it["top"] = (it["start"].hour - lo_h) * 60 + it["start"].minute
         it["height"] = max(24, (it["end"] - it["start"]).total_seconds() / 60)
 
+    routes = {}
+    if view == "day":           # «Маршрут на день» у каждого мастера: оставшиеся выезды по порядку
+        origin = S.get(db, "route_start")
+        for m in masters:
+            routes[m["id"]] = day_route([it["row"] for it in items
+                                         if it["row"]["master_id"] == m["id"] and it["row"]["status"] == "scheduled"],
+                                        origin)
+
     waiting = db.execute(
         "SELECT l.id, l.status, l.postal_code, l.preferred_date, l.preferred_date_to, l.preferred_time_from, "
         "l.preferred_time_to, c.name AS client_name FROM leads l "
@@ -56,7 +66,7 @@ def index():
     ).fetchall()
     return render_template(
         "schedule/index.html", view=view, day=day, days=days, masters=masters, items=items,
-        hours=list(range(lo_h, hi_h)), lo_h=lo_h, today=today_local(), waiting=waiting,
+        hours=list(range(lo_h, hi_h)), lo_h=lo_h, today=today_local(), waiting=waiting, routes=routes,
         durations=_durations(db, [w["id"] for w in waiting]),
         prev_day=day - timedelta(days=7 if view == "week" else 1),
         next_day=day + timedelta(days=7 if view == "week" else 1))

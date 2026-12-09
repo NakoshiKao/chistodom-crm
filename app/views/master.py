@@ -4,10 +4,12 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
+from app import settings_store as S
 from app.auth import flash_t, require
 from app.db import get_db
-from app.domain.maps import maps_url
+from app.domain.maps import day_route, maps_url
 from app.logic import leads as L
+from app.logic import photos as P
 from app.logic.leads import LeadError
 from app.messages import PERIODS, WEEK_DAYS
 from app.timeutil import local, range_utc, today_local
@@ -38,6 +40,7 @@ def my():
     else:
         span = [today + timedelta(days=1 if period == "tomorrow" else 0)]
     days = []
+    origin = S.get(db, "route_start")
     for day in span:
         start, end = range_utc(day, day)
         rows = db.execute(
@@ -46,7 +49,8 @@ def my():
             "AND l.scheduled_at >= ? AND l.scheduled_at < ? ORDER BY l.scheduled_at",
             (g.user["id"], start, end)).fetchall()
         if rows or period != "week":            # в недельном виде пустые дни не показываем
-            days.append({"day": day, "rows": rows})
+            route = day_route([r for r in rows if r["status"] == "scheduled"], origin)
+            days.append({"day": day, "rows": rows, "route": route})
     ids = [r["id"] for d in days for r in d["rows"]]
     return render_template("master/my.html", days=days, today=today, summary=L.services_summary(db, ids),
                            period=period, periods=PERIODS,
@@ -59,6 +63,7 @@ def lead(lead_id):
     lead = _own_lead(lead_id)
     db = get_db()
     return render_template("master/lead.html", lead=lead, lines=L.lead_lines(db, lead_id),
+                           job_photos=P.job_photos(db, lead_id), can_upload=True,
                            photos=json.loads(lead["photos"] or "[]"), maps_url=maps_url(lead),
                            start=local(lead["scheduled_at"]), methods=L.METHODS, timedelta=timedelta)
 

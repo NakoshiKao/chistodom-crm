@@ -11,6 +11,7 @@ from app.domain import phones, signals, statuses, wish
 from app.domain.schedule import default_duration
 from app.logic import audit
 from app.logic import leads as L
+from app.logic import photos as P
 from app.logic.leads import LeadError
 from app.timeutil import local, now_utc, parse_date, range_utc, to_db, today_local
 from app.views.common import fail, form_data, int_arg, tr, wants_json
@@ -341,6 +342,7 @@ def detail(lead_id):
         next_status=statuses.next_status(lead["status"]), prev_status=statuses.prev_status(lead["status"]),
         before_reject=before_reject, flow=statuses.FLOW, today=today_local(),
         contacts=L.contacts(db, lead_id), channels=L.CONTACT_CHANNELS, managers=L.managers(db),
+        job_photos=P.job_photos(db, lead_id), can_upload=lead["status"] in ("scheduled", "done", "paid"),
         client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
 
 

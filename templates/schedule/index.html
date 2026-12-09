@@ -27,7 +27,10 @@
     <div class="cal" style="--masters: {{ masters|length }}">
       <div class="cal-head">
         <div class="cal-corner"></div>
-        {% for m in masters %}<div class="cal-colhead">{{ m.name }}</div>{% endfor %}
+        {% for m in masters %}<div class="cal-colhead">{{ m.name }}
+          {% set rt = routes.get(m.id) %}
+          {% if rt %}<a class="cal-route" href="{{ rt.url }}" target="_blank" rel="noopener" title="{{ t('route.day_btn', n=rt.stops) }}" aria-label="{{ t('route.day_btn', n=rt.stops) }}: {{ m.name }}">🗺 {{ rt.stops }}</a>{% endif %}
+        </div>{% endfor %}
       </div>
       <div class="cal-body">
         <div class="cal-times">

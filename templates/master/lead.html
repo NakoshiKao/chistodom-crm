@@ -34,6 +34,8 @@
 </section>
 {% endif %}
 
+{% include "_job_photos.html" %}
+
 <section class="card" id="done">
   <h2>{{ t('lead.result') }}</h2>
   {% if lead.status == 'scheduled' %}

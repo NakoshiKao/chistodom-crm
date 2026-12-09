@@ -163,6 +163,20 @@ input[type=file] { font-size: .9rem; }
 @media (min-width: 700px) { .kpis.kpis-3 .kpi:last-child { grid-column: auto; } }
 @media (max-width: 520px) { .rej-table .bar-cell { display: none; } }
 .rej-texts li { padding: .5rem 0; }
+/* Фото «до / после» */
+.jp-grid { display: grid; gap: 1rem; }
+@media (min-width: 700px) { .jp-grid { grid-template-columns: 1fr 1fr; } }
+.jp-col h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.jp-item { position: relative; margin: 0; }
+.jp-item form { position: absolute; top: 4px; right: 4px; }
+.jp-hide { width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .55); color: #fff; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.jp-upload { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
+.jp-pick { position: relative; }
+.jp-upload.js-ready .jp-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.jp-upload.js-ready .jp-send { display: none; }
+.jp-upload.busy .jp-pick { opacity: .6; pointer-events: none; }
+.day-route { margin: 0 0 .75rem; }
+.cal-route { margin-left: .3rem; font-weight: 500; font-size: .8rem; text-decoration: none; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;

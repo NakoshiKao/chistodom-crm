@@ -15,6 +15,10 @@
   {% if not d.rows %}
     <p class="muted card">{{ t('master.no_jobs') }}</p>
   {% endif %}
+  {% if d.route %}
+    <a class="btn block day-route" href="{{ d.route.url }}" target="_blank" rel="noopener">🗺 {{ t('route.day_btn', n=d.route.stops) }}</a>
+    {% if d.route.skipped %}<p class="muted small">{{ t('route.skipped', n=d.route.skipped) }}</p>{% endif %}
+  {% endif %}
   {% for r in d.rows %}
     {% set start = local(r.scheduled_at) %}
     {% set end = start + timedelta(minutes=r.duration_min or 0) %}

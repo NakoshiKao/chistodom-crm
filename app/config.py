@@ -54,6 +54,8 @@ def load_config(overrides: dict | None = None) -> dict:
         "MAX_CONTENT_LENGTH": 20 * 1024 * 1024,   # форма: 3 фото по 5 МБ + поля; импорт Excel
         "PHOTO_MAX_BYTES": 5 * 1024 * 1024,
         "PHOTO_MAX_COUNT": 3,
+        "JOB_PHOTO_MAX_BYTES": 12 * 1024 * 1024,   # фото мастера «до/после»; браузер обычно уменьшает их сам
+        "JOB_PHOTO_MAX_COUNT": 12,                 # на заявку, отдельно «до» и «после»
         "FORM_RATE_LIMIT": 3,
         "FORM_RATE_WINDOW_MIN": 10,
         "FORM_MIN_SECONDS": 2,                    # быстрее человек форму не заполнит

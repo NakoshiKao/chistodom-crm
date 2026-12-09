@@ -24,6 +24,8 @@
       <label class="field">{{ t('settings.reminder') }}<input type="number" name="reminder_min" min="5" max="240" value="{{ s.reminder_min }}"></label>
     </div>
     <p class="muted small">{{ t('settings.buffer_hint') }}</p>
+    <label class="field">{{ t('settings.route_start') }}<input type="text" name="route_start" maxlength="200" value="{{ s.route_start }}" placeholder="{{ t('settings.route_start_ph') }}" autocomplete="off"></label>
+    <p class="muted small">{{ t('settings.route_start_hint') }}</p>
     <h2>{{ t('settings.signals') }}</h2>
     <p class="muted small">{{ t('settings.signals_hint') }}</p>
     <div class="row-2">

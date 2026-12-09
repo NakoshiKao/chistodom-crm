@@ -62,6 +62,7 @@ def index():
                 S.set_(db, "reminder_min", reminder)
                 for key, value in sig.items():
                     S.set_(db, key, value)
+                S.set_(db, "route_start", " ".join((request.form.get("route_start") or "").split())[:200])
                 if request.form.get("tg_group_lang") in ("de", "ru"):
                     S.set_(db, "tg_group_lang", request.form["tg_group_lang"])
             flash_t("msg.saved")

@@ -13,6 +13,7 @@ DEFAULTS = {
     "sig_followup_days": "2",       # Kontaktiert: «Nachfassen» без контакта больше N дней
     "sig_payment_days": "3",        # Erledigt: «Zahlung offen» больше N дней
     "repeat_after_months": "12",    # «Пора напомнить»: месяцев после оплаты
+    "route_start": "",              # «Маршрут на день»: откуда выезжают (пусто — от того места, где телефон)
     "tg_group_chat_id": "",
     "tg_group_title": "",
     "tg_group_lang": "de",

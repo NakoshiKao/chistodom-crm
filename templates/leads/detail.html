@@ -248,6 +248,10 @@
   </section>
   {% endif %}
 
+  {% if lead.status in ('scheduled', 'done', 'paid') or job_photos.before or job_photos.after %}
+  {% include "_job_photos.html" %}
+  {% endif %}
+
   {# ---------- Контакты с клиентом ---------- #}
   <section class="card stack" id="contacts">
     <h2>{{ t('contact.title') }}</h2>

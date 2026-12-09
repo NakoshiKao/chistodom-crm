@@ -79,6 +79,11 @@ def anonymize(conn, client_id: int, upload_dir) -> None:
         photos = []
         for row in conn.execute("SELECT photos FROM leads WHERE client_id = ?", (client_id,)):
             photos.extend(json.loads(row["photos"] or "[]"))
+        # фото «до/после» — тоже личные данные (квартира клиента): стираются вместе с файлами
+        photos.extend(r["path"] for r in conn.execute(
+            "SELECT path FROM lead_photos WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?)", (client_id,)))
+        conn.execute("DELETE FROM lead_photos WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?)",
+                     (client_id,))
         name = f"— #{client_id}"
         conn.execute(
             "UPDATE clients SET name = ?, name_search = '', phone = NULL, email = NULL, address = NULL, "

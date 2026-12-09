@@ -6,7 +6,7 @@ from html import escape
 from flask import current_app
 
 from app.domain import money, phones, wish
-from app.domain.maps import maps_url
+from app.domain.maps import day_route, maps_url
 from app.i18n import translate
 from app.timeutil import local
 
@@ -137,6 +137,15 @@ def _job_buttons(r, lang, with_day=False) -> list:
     return row
 
 
+def _route_row(conn, rows, lang) -> list:
+    """Кнопка «🗺 Маршрут на день · N остановок» — если выездов с адресом хотя бы два."""
+    from app import settings_store as S
+    route = day_route(rows, S.get(conn, "route_start"))
+    if route is None:
+        return []
+    return [[{"text": f"🗺 {_t(lang, 'route.day_btn', n=route['stops'])}", "url": route["url"]}]]
+
+
 def _fit(text: str, lang) -> str:
     if len(text) <= TG_LIMIT:
         return text
@@ -150,7 +159,7 @@ def master_digest(conn, master_id, day, lang) -> tuple:
     if not rows:
         return f"🗓 <b>{head}</b>\n{_t(lang, 'tg.digest_empty')}", None, None
     text = "\n\n".join([f"🗓 <b>{head}</b>", *(_job_block(conn, r, lang) for r in rows)])
-    keyboard = [_job_buttons(r, lang) for r in rows[:MAX_JOB_BUTTONS]]
+    keyboard = _route_row(conn, rows, lang) + [_job_buttons(r, lang) for r in rows[:MAX_JOB_BUTTONS]]
     keyboard.append([{"text": f"📋 {_t(lang, 'tg.all_jobs')}", "url": _url("/my")}])
     return _fit(text, lang), _t(lang, "tg.open"), _url("/my"), {"inline_keyboard": keyboard}
 
@@ -179,7 +188,8 @@ def master_jobs(conn, master_id, period, today, lang) -> tuple:
             parts.append(_job_block(conn, r, lang, compact=True))
     else:
         parts.extend(_job_block(conn, r, lang) for r in rows)
-    keyboard = [_job_buttons(r, lang, with_day=period == "week") for r in rows[:MAX_JOB_BUTTONS]]
+    keyboard = [] if period == "week" else _route_row(conn, rows, lang)
+    keyboard += [_job_buttons(r, lang, with_day=period == "week") for r in rows[:MAX_JOB_BUTTONS]]
     keyboard.append([{"text": ("▸ " if p == period else "") + _t(lang, f"tg.period_{p}"), "callback_data": f"my:{p}"}
                      for p in PERIODS])
     return _fit("\n\n".join(parts), lang), {"inline_keyboard": keyboard}
