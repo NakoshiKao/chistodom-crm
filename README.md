@@ -79,6 +79,8 @@ py -3.12 -m venv .venv
 
 **Обновление:** `cd /root/chistodom-src && git pull && bash deploy/update.sh` — бэкап, миграции, перезапуск, проверка.
 
+**Потерян телефон с кодами входа (у владельца):** `sudo -u chistodom bash -c 'cd /opt/chistodom && set -a && . ./.env && .venv/bin/flask --app wsgi reset-2fa email@пример.de'` — выключает вход в два шага и снимает блокировку. У остальных сотрудников это делает владелец в «Сотрудники».
+
 **Откат миграций:** `sudo -u chistodom bash -c 'cd /opt/chistodom && set -a && . ./.env && .venv/bin/flask --app wsgi migrate-down --to 003'` — сначала делает резервную копию, потом откатывает всё новее 003 (или `--steps 1` — только последнюю). После этого нужно вернуть старую версию кода: при запуске текущий код снова применит миграции.
 
 **Перенос данных:** `python scripts/restore.py архив.tar.gz --data-dir /var/lib/chistodom`. Сервисы на это время остановить.

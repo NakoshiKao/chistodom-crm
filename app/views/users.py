@@ -1,7 +1,7 @@
 """Пользователи: создаёт и меняет только владелец, саморегистрации нет."""
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
-from app.auth import ROLES, flash_t, hash_password, password_ok, require
+from app.auth import ROLES, clear_failures, flash_t, hash_password, lock_seconds, password_ok, require
 from app.db import get_db
 from app.timeutil import now_db
 
@@ -45,7 +45,8 @@ def index():
         except ValueError as exc:
             flash_t(str(exc), "error")
     rows = db.execute("SELECT * FROM users ORDER BY is_active DESC, role, name").fetchall()
-    return render_template("admin/users.html", rows=rows, roles=ROLES, values=request.form)
+    locked = {r["id"] for r in rows if lock_seconds(db, r["email"], "")}
+    return render_template("admin/users.html", rows=rows, roles=ROLES, values=request.form, locked=locked)
 
 
 @bp.route("/users/<int:user_id>", methods=["POST"])
@@ -70,6 +71,11 @@ def edit(user_id):
                 raise ValueError("err.master_has_jobs")
         if request.form.get("unlink_telegram"):
             data["telegram_chat_id"] = None
+        if request.form.get("reset_2fa"):          # сотрудник потерял телефон
+            data["totp_secret"] = None
+            data["totp_last_step"] = None
+        if request.form.get("unlock"):
+            clear_failures(db, user["email"])
         cols = ", ".join(f"{k} = ?" for k in data)
         db.execute(f"UPDATE users SET {cols} WHERE id = ?", (*data.values(), user_id))
         flash_t("msg.saved")

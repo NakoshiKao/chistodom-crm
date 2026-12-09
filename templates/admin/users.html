@@ -12,6 +12,8 @@
       <span class="tag">{{ t('role.' + u.role) }}</span>
       <span class="muted small">{{ u.email }}</span>
       {% if u.telegram_chat_id %}<span class="tag ok">Telegram ✓</span>{% else %}<span class="tag muted">{{ t('users.no_telegram') }}</span>{% endif %}
+      {% if u.totp_secret %}<span class="tag ok">2FA ✓</span>{% endif %}
+      {% if u.id in locked %}<span class="tag danger">{{ t('users.locked') }}</span>{% endif %}
       {% if not u.is_active %}<span class="tag danger">{{ t('users.inactive') }}</span>{% endif %}
     </summary>
     <form method="post" action="{{ url_for('users.edit', user_id=u.id) }}" class="stack">
@@ -32,6 +34,8 @@
       <div class="btn-row">
         <label class="check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if u.is_active }}> {{ t('field.active') }}</label>
         {% if u.telegram_chat_id %}<label class="check"><input type="checkbox" name="unlink_telegram" value="1"> {{ t('users.unlink_telegram') }}</label>{% endif %}
+        {% if u.totp_secret %}<label class="check"><input type="checkbox" name="reset_2fa" value="1"> {{ t('users.reset_2fa') }}</label>{% endif %}
+        {% if u.id in locked %}<label class="check"><input type="checkbox" name="unlock" value="1" checked> {{ t('users.unlock') }}</label>{% endif %}
         <button class="btn primary">{{ t('common.save') }}</button>
       </div>
     </form>

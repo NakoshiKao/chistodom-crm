@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ t('auth.code_title') }}{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block content %}
+<div class="auth-box">
+  <div class="auth-brand">
+    <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="44" height="44">
+    <div>
+      <div class="auth-name">{{ t('app.name') }}</div>
+      <div class="muted">{{ t('auth.subtitle') }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <h1>{{ t('auth.code_title') }}</h1>
+    {% if error %}<div class="flash flash-error" role="alert">{{ t(error.key, min=error.min) }}</div>{% endif %}
+    <p class="small">{{ t('auth.code_hint') }}</p>
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">{{ t('auth.code_label') }}
+        <input type="text" name="code" required autofocus inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"
+               autocomplete="one-time-code" class="code-input" placeholder="123456">
+      </label>
+      <button class="btn primary block" type="submit">{{ t('auth.submit') }}</button>
+    </form>
+    <p class="small center"><a href="{{ url_for('auth.login') }}">{{ t('auth.back_to_login') }}</a></p>
+  </div>
+</div>
+{% endblock %}

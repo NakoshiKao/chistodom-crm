@@ -47,6 +47,10 @@ def load_config(overrides: dict | None = None) -> dict:
         "SESSION_REFRESH_EACH_REQUEST": True,
         "PERMANENT_SESSION_LIFETIME": timedelta(hours=12),
         "SESSION_IDLE_SECONDS": 12 * 3600,
+        "LOGIN_MAX_FAILS": 5,            # неудачных попыток для одного email
+        "LOGIN_IP_MAX_FAILS": 20,        # неудачных попыток с одного IP по любым email
+        "LOGIN_LOCK_MIN": 15,            # на сколько минут закрывается вход
+        "LOGIN_CODE_SECONDS": 300,       # сколько ждём код из приложения после пароля
         "MAX_CONTENT_LENGTH": 20 * 1024 * 1024,   # форма: 3 фото по 5 МБ + поля; импорт Excel
         "PHOTO_MAX_BYTES": 5 * 1024 * 1024,
         "PHOTO_MAX_COUNT": 3,

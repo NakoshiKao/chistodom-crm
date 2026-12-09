@@ -26,6 +26,30 @@
     {% endif %}
   </section>
 
+  <section class="card stack" id="tfa">
+    <h2>{{ t('tfa.title') }}
+      {% if g.user.totp_secret %}<span class="tag ok">{{ t('tfa.on') }}</span>{% else %}<span class="tag muted">{{ t('tfa.off_state') }}</span>{% endif %}
+    </h2>
+    <p class="small">{{ t('tfa.why') }}</p>
+    {% if g.user.totp_secret %}
+      <details>
+        <summary class="small">{{ t('tfa.disable') }}</summary>
+        <form method="post" action="{{ url_for('profile.tfa_off') }}" class="stack details-body">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p class="small muted">{{ t('tfa.disable_hint') }}</p>
+          <div class="row-2">
+            <label class="field">{{ t('profile.current') }}<input type="password" name="current" required autocomplete="current-password"></label>
+            <label class="field">{{ t('auth.code_label') }}<input type="text" name="code" required inputmode="numeric" maxlength="7" autocomplete="one-time-code" class="code-input"></label>
+          </div>
+          <div><button class="btn danger">{{ t('tfa.disable') }}</button></div>
+        </form>
+      </details>
+      <p class="small muted">{{ t('tfa.lost') }}</p>
+    {% else %}
+      <div><a class="btn primary" href="{{ url_for('profile.tfa_setup') }}">{{ t('tfa.setup') }}</a></div>
+    {% endif %}
+  </section>
+
   <section class="card stack" id="theme">
     <h2>{{ t('theme.title') }}</h2>
     <div class="seg" role="radiogroup" aria-label="{{ t('theme.title') }}">

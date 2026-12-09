@@ -171,6 +171,21 @@ def _register_cli(app):
             conn.close()
         click.echo("OK")
 
+    @app.cli.command("reset-2fa")
+    @click.argument("email")
+    def reset_2fa(email):
+        """Выключить вход в два шага и снять блокировку (если потерян телефон)."""
+        conn = db.connect(app.config["DATABASE"])
+        try:
+            cur = conn.execute("UPDATE users SET totp_secret = NULL, totp_last_step = NULL WHERE email = ?",
+                               (email.strip().lower(),))
+            conn.execute("DELETE FROM login_failures WHERE email = ?", (email.strip().lower(),))
+        finally:
+            conn.close()
+        if not cur.rowcount:
+            raise click.ClickException("No such user")
+        click.echo("OK")
+
     @app.cli.command("migrate-down")
     @click.option("--to", "to", default=None, help="Roll back everything newer than this number, e.g. 003")
     @click.option("--steps", default=1, show_default=True, help="How many latest migrations to roll back")

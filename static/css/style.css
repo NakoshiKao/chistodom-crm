@@ -221,6 +221,7 @@ body.auth { display: flex; align-items: center; justify-content: center; }
 .auth-brand { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 .auth-name { font-size: 1.25rem; font-weight: 700; }
 .auth-box .card h1 { margin-bottom: 1rem; }
+.auth-box .card > .flash { margin-bottom: .75rem; }
 .auth-foot { display: flex; justify-content: center; margin-top: 1rem; }
 
 /* ---------- Канбан ---------- */
@@ -443,6 +444,14 @@ body.embed .public-wrap { padding: 0; }
 /* «с … по …» и «с … до …» всегда парой в одну строку, даже на узком телефоне */
 .wish .row-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .wish input[type=date] { min-width: 0; width: 100%; }
+
+/* ---------- Вход в два шага ---------- */
+.details-body { margin-top: .75rem; }
+.code-input { font-size: 1.4rem !important; letter-spacing: .3em; font-variant-numeric: tabular-nums; text-align: center; max-width: 14rem; }
+/* QR всегда на белом: тёмный QR на тёмном фоне камеры не читают */
+.qr { background: #ffffff; padding: .5rem; border-radius: 8px; width: min(240px, 100%); align-self: center; }
+.qr svg { display: block; width: 100%; height: auto; }
+code.secret { display: inline-block; margin-top: .25rem; font-size: .95rem; letter-spacing: .05em; user-select: all; word-break: break-all; color: var(--text); }
 
 /* ---------- Тёмная тема ----------
    Атрибут data-theme на <html> ставит static/js/theme.js: «Авто» следует системе, выбор хранится

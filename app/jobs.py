@@ -66,6 +66,7 @@ def flush_outbox(conn, token: str, log_dir: Path, limit: int = 30) -> int:
     # Отправленные сообщения содержат данные клиентов — долго их не храним
     conn.execute("DELETE FROM outbox WHERE sent_at IS NOT NULL AND sent_at < ?", (to_db(now_utc() - timedelta(days=7)),))
     conn.execute("DELETE FROM form_hits WHERE created_at < ?", (to_db(now_utc() - timedelta(days=1)),))
+    conn.execute("DELETE FROM login_failures WHERE created_at < ?", (to_db(now_utc() - timedelta(days=1)),))
     return sent
 
 
