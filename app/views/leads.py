@@ -4,9 +4,10 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
 
+from app import settings_store as S
 from app.auth import STAFF, flash_t, require, safe_next
 from app.db import get_db
-from app.domain import phones, statuses, wish
+from app.domain import phones, signals, statuses, wish
 from app.domain.schedule import default_duration
 from app.logic import audit
 from app.logic import leads as L
@@ -51,6 +52,7 @@ def board():
     rows = db.execute(
         "SELECT l.id, l.status, l.source, l.created_at, l.scheduled_at, l.duration_min, l.total_cents, "
         "l.paid_cents, l.postal_code, l.reminder_sent_at, l.reject_reason, l.paid_at, l.rejected_at, "
+        "l.completed_at, l.status_changed_at, l.last_contact_at, l.next_contact_on, "
         "c.name AS client_name, c.phone AS client_phone, u.name AS master_name "
         "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id "
         "WHERE l.status IN ('new', 'contacted', 'scheduled', 'done') "
@@ -69,8 +71,11 @@ def board():
     for s in ("paid", "rejected"):
         columns[s] = columns[s][:BOARD_CLOSED_LIMIT]
     ids = [r["id"] for r in rows]
+    now, today = now_utc(), today_local()
+    th = signals.Thresholds.from_settings(lambda key: S.get_int(db, key))
+    sig = {r["id"]: signals.for_lead(r, now, today, th) for r in rows if r["status"] in ("new", "contacted", "scheduled", "done")}
     return render_template(
-        "leads/board.html", columns=columns, hidden=hidden, summary=L.services_summary(db, ids),
+        "leads/board.html", columns=columns, hidden=hidden, summary=L.services_summary(db, ids), sig=sig,
         durations=_durations(db, [r["id"] for r in rows if r["status"] in ("new", "contacted")]),
         masters=_masters(db), today=today_local(), reject_presets=L.REJECT_PRESETS, methods=L.METHODS,
         now=now_utc())
@@ -209,6 +214,7 @@ def detail(lead_id):
         suggested=L.suggested_duration(db, lead_id),
         next_status=statuses.next_status(lead["status"]), prev_status=statuses.prev_status(lead["status"]),
         before_reject=before_reject, flow=statuses.FLOW, today=today_local(),
+        contacts=L.contacts(db, lead_id), channels=L.CONTACT_CHANNELS,
         client_leads=db.execute("SELECT COUNT(*) FROM leads WHERE client_id = ?", (lead["client_id"],)).fetchone()[0])
 
 
@@ -289,6 +295,17 @@ def save_payment(lead_id):
     except LeadError as exc:
         fail(exc)
     return redirect(url_for("leads.detail", lead_id=lead_id))
+
+
+@bp.route("/leads/<int:lead_id>/contacts", methods=["POST"])
+@require(*STAFF)
+def add_contact(lead_id):
+    try:
+        L.add_contact(get_db(), lead_id, g.user, request.form.to_dict())
+        flash_t("msg.saved")
+    except LeadError as exc:
+        fail(exc)
+    return redirect(url_for("leads.detail", lead_id=lead_id) + "#contacts")
 
 
 @bp.route("/api/clients/lookup")

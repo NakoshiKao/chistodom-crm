@@ -76,5 +76,7 @@ def anonymize(conn, client_id: int, upload_dir) -> None:
             "UPDATE status_history SET comment = NULL WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?) "
             "AND to_status != 'rejected'", (client_id,))
         audit.forget_client(conn, client_id)
+        conn.execute("UPDATE lead_contacts SET note = NULL WHERE lead_id IN (SELECT id FROM leads WHERE client_id = ?)",
+                     (client_id,))
     # Отправленные сообщения Telegram worker сам стирает из outbox через 7 дней.
     delete_photos(upload_dir, photos)

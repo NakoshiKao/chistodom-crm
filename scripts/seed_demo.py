@@ -280,6 +280,15 @@ def bulk(conn, n: int):
     conn.execute("COMMIT")
 
 
+def fill_status_changed(conn):
+    """Демо-заявки пишутся в базу напрямую: время смены статуса берём из истории, как в миграции 006."""
+    conn.execute(
+        "UPDATE leads SET status_changed_at = COALESCE("
+        "(SELECT MAX(h.changed_at) FROM status_history h WHERE h.lead_id = leads.id AND h.to_status = leads.status), "
+        "CASE status WHEN 'paid' THEN paid_at WHEN 'rejected' THEN rejected_at WHEN 'done' THEN completed_at "
+        "WHEN 'contacted' THEN first_contact_at END, created_at) WHERE status_changed_at IS NULL")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reset", action="store_true", help="старую базу переименовать и создать новую")
@@ -307,6 +316,8 @@ def main():
         if args.bulk:
             bulk(conn, args.bulk)
             print(f"Добавлено старых заявок: {args.bulk}")
+        if args.reset or args.bulk:
+            fill_status_changed(conn)
     finally:
         conn.close()
 

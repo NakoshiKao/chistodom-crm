@@ -24,6 +24,14 @@
       <label class="field">{{ t('settings.reminder') }}<input type="number" name="reminder_min" min="5" max="240" value="{{ s.reminder_min }}"></label>
     </div>
     <p class="muted small">{{ t('settings.buffer_hint') }}</p>
+    <h2>{{ t('settings.signals') }}</h2>
+    <p class="muted small">{{ t('settings.signals_hint') }}</p>
+    <div class="row-2">
+      <label class="field">{{ t('settings.sig_new_warn') }}<input type="number" name="sig_new_warn_hours" min="1" max="72" value="{{ s.sig_new_warn_hours }}"></label>
+      <label class="field">{{ t('settings.sig_new_alert') }}<input type="number" name="sig_new_alert_hours" min="2" max="240" value="{{ s.sig_new_alert_hours }}"></label>
+      <label class="field">{{ t('settings.sig_followup') }}<input type="number" name="sig_followup_days" min="1" max="30" value="{{ s.sig_followup_days }}"></label>
+      <label class="field">{{ t('settings.sig_payment') }}<input type="number" name="sig_payment_days" min="1" max="60" value="{{ s.sig_payment_days }}"></label>
+    </div>
     <label class="field">{{ t('settings.group_lang') }}
       <select name="tg_group_lang">{% for l in LANGS %}<option value="{{ l }}" {{ 'selected' if l == s.tg_group_lang }}>{{ l|upper }}</option>{% endfor %}</select>
     </label>

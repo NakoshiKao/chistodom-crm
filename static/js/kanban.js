@@ -30,6 +30,10 @@
       Array.prototype.forEach.call(sel.options, function (o) { o.hidden = o.value === status; });
     }
     if (status === "paid" && sel) sel.closest(".kcard-move").remove();
+    // сигнал относился к прежнему статусу
+    el.classList.remove("sig-warn", "sig-danger");
+    var sig = el.querySelector(".kcard-sig");
+    if (sig) sig.remove();
     updateCounts();
   }
 
@@ -150,6 +154,13 @@
     if (!link) return;
     if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(link.href, "_blank", "noopener");
     else window.location.href = link.href;
+  });
+
+  // ----- «→ Erledigt» на карточке с прошедшим выездом -----
+  board.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-quick]");
+    if (!btn) return;
+    move(btn.closest(".kcard"), btn.dataset.quick);
   });
 
   // ----- список «Переместить» на карточке -----

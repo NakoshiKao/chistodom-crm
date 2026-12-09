@@ -7,6 +7,11 @@ DEFAULTS = {
     "work_end": "20:00",
     "travel_buffer_min": "30",
     "reminder_min": "15",
+    # Сигналы на доске (app/domain/signals.py)
+    "sig_new_warn_hours": "2",      # Neu: жёлтая метка «seit N Std.»
+    "sig_new_alert_hours": "24",    # Neu: красная
+    "sig_followup_days": "2",       # Kontaktiert: «Nachfassen» без контакта больше N дней
+    "sig_payment_days": "3",        # Erledigt: «Zahlung offen» больше N дней
     "tg_group_chat_id": "",
     "tg_group_title": "",
     "tg_group_lang": "de",

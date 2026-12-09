@@ -240,6 +240,43 @@
   </section>
   {% endif %}
 
+  {# ---------- Контакты с клиентом ---------- #}
+  <section class="card stack" id="contacts">
+    <h2>{{ t('contact.title') }}</h2>
+    {% if lead.next_contact_on %}
+      <p class="small"><span class="sig{{ ' sig-warn' if lead.next_contact_on <= today.isoformat() }}">{{ t('sig.followup_planned', date=lead.next_contact_on[8:10] ~ '.' ~ lead.next_contact_on[5:7] ~ '.') }}</span></p>
+    {% endif %}
+    <form method="post" action="{{ url_for('leads.add_contact', lead_id=lead.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">{{ t('contact.channel') }}
+        <div class="seg">
+          {% for ch in channels %}
+            <label><input type="radio" name="channel" value="{{ ch }}"{{ ' checked' if loop.first }}><span>{{ t('contact.ch.' + ch) }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+      <label class="field">{{ t('contact.note') }}<textarea name="note" rows="2" maxlength="2000" placeholder="{{ t('contact.note_ph') }}"></textarea></label>
+      <label class="field">{{ t('contact.next') }}<input type="date" name="next_contact_on" min="{{ today.isoformat() }}"></label>
+      {% if lead.status == 'new' %}
+        <label class="check"><input type="checkbox" name="mark_contacted" value="1" checked> {{ t('contact.mark_contacted') }}</label>
+      {% endif %}
+      <div><button class="btn">{{ t('contact.add') }}</button></div>
+    </form>
+    {% if contacts %}
+    <ol class="history">
+      {% for k in contacts %}
+        <li>
+          <span class="muted small">{{ dt(k.created_at) }}</span>
+          <b>{{ t('contact.ch.' + k.channel) }}</b>
+          <span class="muted small">{{ k.user_name or t('lead.system') }}</span>
+          {% if k.note %}<span class="small pre contact-note">{{ k.note }}</span>{% endif %}
+          {% if k.next_contact_on %}<span class="small muted">→ {{ t('contact.next_short') }} {{ k.next_contact_on[8:10] }}.{{ k.next_contact_on[5:7] }}.</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </section>
+
   {# ---------- История ---------- #}
   <section class="card">
     <h2>{{ t('lead.history') }}</h2>

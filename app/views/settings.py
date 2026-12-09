@@ -18,6 +18,23 @@ def new_link_code(conn, purpose: str, user_id: int | None = None) -> str:
     return code
 
 
+# Пороги сигналов на доске: допустимые значения
+SIGNAL_LIMITS = {
+    "sig_new_warn_hours": (1, 72),
+    "sig_new_alert_hours": (2, 240),
+    "sig_followup_days": (1, 30),
+    "sig_payment_days": (1, 60),
+}
+
+
+def _signals_ok(sig: dict) -> bool:
+    if set(sig) != set(SIGNAL_LIMITS):
+        return False
+    if any(not lo <= sig[k] <= hi for k, (lo, hi) in SIGNAL_LIMITS.items()):
+        return False
+    return sig["sig_new_warn_hours"] < sig["sig_new_alert_hours"]
+
+
 @bp.route("/settings", methods=["GET", "POST"])
 @require("admin")
 def index():
@@ -28,11 +45,12 @@ def index():
         try:
             buffer_min = int(request.form.get("travel_buffer_min") or 0)
             reminder = int(request.form.get("reminder_min") or 15)
+            sig = {k: int(request.form.get(k) or S.DEFAULTS[k]) for k in SIGNAL_LIMITS}
         except ValueError:
-            buffer_min, reminder = -1, -1
+            buffer_min, reminder, sig = -1, -1, {}
         if not days or start is None or end is None or start >= end:
             flash_t("err.bad_work_hours", "error")
-        elif not 0 <= buffer_min <= 240 or not 5 <= reminder <= 240:
+        elif not 0 <= buffer_min <= 240 or not 5 <= reminder <= 240 or not _signals_ok(sig):
             flash_t("err.bad_number", "error")
         else:
             with transaction(db):
@@ -41,6 +59,8 @@ def index():
                 S.set_(db, "work_end", end.strftime("%H:%M"))
                 S.set_(db, "travel_buffer_min", buffer_min)
                 S.set_(db, "reminder_min", reminder)
+                for key, value in sig.items():
+                    S.set_(db, key, value)
                 if request.form.get("tg_group_lang") in ("de", "ru"):
                     S.set_(db, "tg_group_lang", request.form["tg_group_lang"])
             flash_t("msg.saved")

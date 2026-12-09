@@ -105,11 +105,11 @@ def create_lead(conn, *, client_id, source, services=(), comment=None, address=N
     with transaction(conn):
         cur = conn.execute(
             "INSERT INTO leads(client_id, source, status, comment, address, postal_code, preferred_date, "
-            "preferred_date_to, preferred_time_from, preferred_time_to, photos, created_at, updated_at) "
-            "VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "preferred_date_to, preferred_time_from, preferred_time_to, photos, created_at, updated_at, "
+            "status_changed_at) VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (client_id, source, comment or None, address or None, postal_code or None, preferred_date or None,
              preferred_date_to or None, preferred_time_from or None, preferred_time_to or None,
-             json.dumps(list(photos)), now, now))
+             json.dumps(list(photos)), now, now, now))
         lead_id = cur.lastrowid
         active = _active_services(conn)
         for service_id, qty in services:
@@ -291,6 +291,7 @@ def change_status(conn, lead_id: int, target: str, user, data: dict | None = Non
             updates["completed_at"] = None
         updates["status"] = target
         updates["updated_at"] = now
+        updates["status_changed_at"] = now
 
         cols = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
@@ -370,6 +371,43 @@ def set_payment(conn, lead_id: int, data: dict, user_id: int | None = None) -> N
     with transaction(conn):
         conn.execute(f"UPDATE leads SET {cols} WHERE id = ?", (*updates.values(), lead_id))
         audit.record(conn, user_id=user_id, old=lead, new=updates, fields=audit.LEAD_FIELDS, lead_id=lead_id)
+
+
+# ---------- журнал контактов ----------
+
+CONTACT_CHANNELS = ("phone", "whatsapp", "email", "telegram", "visit", "other")
+
+
+def contacts(conn, lead_id: int):
+    return conn.execute(
+        "SELECT k.*, u.name AS user_name FROM lead_contacts k LEFT JOIN users u ON u.id = k.user_id "
+        "WHERE k.lead_id = ? ORDER BY k.id DESC", (lead_id,)).fetchall()
+
+
+def add_contact(conn, lead_id: int, user, data: dict) -> None:
+    """Записать контакт с клиентом. Для новой заявки по желанию сразу ставит «Связались».
+    Дата «связаться снова» становится напоминанием на доске (пустая — убирает напоминание)."""
+    lead = conn.execute("SELECT status FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    if lead is None:
+        raise LeadError("not_found")
+    channel = data.get("channel") or "phone"
+    if channel not in CONTACT_CHANNELS:
+        raise LeadError("bad_channel")
+    note = (data.get("note") or "").strip()[:2000] or None
+    next_on = None
+    if data.get("next_contact_on"):
+        d = parse_date(data["next_contact_on"])
+        if d is None:
+            raise LeadError("bad_datetime")
+        next_on = d.isoformat()
+    now = now_db()
+    with transaction(conn, immediate=True):
+        conn.execute("INSERT INTO lead_contacts(lead_id, user_id, channel, note, next_contact_on, created_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", (lead_id, user["id"], channel, note, next_on, now))
+        conn.execute("UPDATE leads SET last_contact_at = ?, next_contact_on = ?, updated_at = ? WHERE id = ?",
+                     (now, next_on, now, lead_id))
+        if lead["status"] == "new" and data.get("mark_contacted"):
+            change_status(conn, lead_id, "contacted", user)
 
 
 def reject_reason_label(reason: str | None, t) -> str:

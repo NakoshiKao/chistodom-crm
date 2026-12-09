@@ -16,6 +16,7 @@
   --ok-soft: #e7f5ec;
   --warn-soft: #fff5e0;
   --warn-ink: #8a5a00;
+  --warn: #d99a00;
   --link: #2457d6;
   --accent-hover: #1d48b5;
   --accent-line: #c9d7f6;
@@ -246,7 +247,13 @@ body.auth { display: flex; align-items: center; justify-content: center; }
 .kcard.dragging { opacity: .45; cursor: grabbing; }
 .kcard:hover { border-color: var(--line-strong); }
 .kcard.busy { opacity: .6; pointer-events: none; }
-.kcard.overdue { border-left: 4px solid var(--danger); }
+.kcard.sig-danger { border-left: 4px solid var(--danger); }
+.kcard.sig-warn { border-left: 4px solid var(--warn); }
+.kcard-sig { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+.sig { font-size: .8rem; font-weight: 600; padding: .1rem .45rem; border-radius: 6px; color: var(--muted); background: var(--tag-bg); }
+.sig.sig-warn { color: var(--warn-ink); background: var(--warn-soft); }
+.sig.sig-danger { color: var(--danger-ink); background: var(--danger-soft); }
+.kcard-sig .btn.small { min-height: 30px; padding: .15rem .55rem; font-size: .8rem; }
 .kcard-top { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
 .kcard-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcard-line { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -298,6 +305,7 @@ table { border-collapse: collapse; width: 100%; }
 .history li { display: flex; flex-wrap: wrap; gap: .15rem .6rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
 .history li:last-child { border-bottom: 0; }
 .history-change > span:nth-child(2) { font-size: .92rem; }
+.contact-note { flex-basis: 100%; }
 summary > h2.inline { display: inline; font-size: inherit; margin: 0; }
 details > summary { cursor: pointer; }
 
@@ -479,6 +487,7 @@ code.secret { display: inline-block; margin-top: .25rem; font-size: .95rem; lett
   --ok-line: #24553a;
   --warn-soft: #3a2e12;
   --warn-ink: #f2c46d;
+  --warn: #d9a521;
   --label: #c3cad6;
   --placeholder: #6b7485;
   --field-bg: #11161e;

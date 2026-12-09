@@ -2,6 +2,19 @@
 {% block title %}{{ t('nav.board') }}{% endblock %}
 {% block page_class %}wide{% endblock %}
 {% block content %}
+{% macro signal_label(s) -%}
+  {%- if s.kind == 'waiting' -%}
+    {{ t('sig.waiting_h', n=s.hours) if s.hours < 48 else t('sig.waiting_d', n=s.days) }}
+  {%- elif s.kind == 'followup' -%}
+    {{ t('sig.followup') }} · {{ t('sig.followup_on', date=s.on.strftime('%d.%m.')) if s.on else t('sig.followup_quiet' + ('_one' if s.days == 1 else ''), n=s.days) }}
+  {%- elif s.kind == 'followup_planned' -%}
+    {{ t('sig.followup_planned', date=s.on.strftime('%d.%m.')) }}
+  {%- elif s.kind == 'appointment_over' -%}
+    {{ t('sig.appointment_over') }}
+  {%- elif s.kind == 'payment_open' -%}
+    {{ t('sig.payment_open' + ('_one' if s.days == 1 else ''), n=s.days) }}
+  {%- endif -%}
+{%- endmacro %}
 <div class="page-head">
   <h1>{{ t('nav.board') }}</h1>
   <div class="actions">
@@ -19,7 +32,8 @@
     </header>
     <div class="col-body" data-drop="{{ st }}">
       {% for c in cards %}
-      <article class="kcard{% if st == 'new' and c.reminder_sent_at %} overdue{% endif %}" draggable="true"
+      {% set s = sig.get(c.id) %}
+      <article class="kcard{% if s and s.level %} sig-{{ s.level }}{% endif %}" draggable="true"
                data-id="{{ c.id }}" data-status="{{ c.status }}" data-duration="{{ durations.get(c.id, 60) }}"
                data-total="{{ cents_input(c.total_cents) }}">
         <div class="kcard-top">
@@ -39,9 +53,17 @@
         {% if c.scheduled_at and st in ('scheduled', 'done', 'paid') %}
           <div class="kcard-line when">{{ dt(c.scheduled_at, '%d.%m. %H:%M') }} · {{ c.master_name or '—' }}</div>
         {% elif st in ('new', 'contacted') %}
-          <div class="kcard-line muted small">{{ dt(c.created_at, '%d.%m. %H:%M') }}{% if st == 'new' and c.reminder_sent_at %} · <b class="danger">{{ t('board.overdue') }}</b>{% endif %}</div>
+          <div class="kcard-line muted small">{{ dt(c.created_at, '%d.%m. %H:%M') }}</div>
         {% elif st == 'rejected' and c.reject_reason %}
           <div class="kcard-line muted small">{{ reject_label(c.reject_reason) }}</div>
+        {% endif %}
+        {% if s %}
+          <div class="kcard-sig">
+            <span class="sig{% if s.level %} sig-{{ s.level }}{% endif %}" data-sig>{{ signal_label(s) }}</span>
+            {% if s.kind == 'appointment_over' %}
+              <button type="button" class="btn small" data-quick="done">→ {{ t('status.done') }}</button>
+            {% endif %}
+          </div>
         {% endif %}
         {% if st not in ('paid',) %}
         <label class="kcard-move">
