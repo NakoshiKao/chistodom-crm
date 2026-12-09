@@ -59,9 +59,11 @@ BOARD_SELECT = (
     "SELECT l.id, l.status, l.source, l.created_at, l.scheduled_at, l.duration_min, l.total_cents, "
     "l.paid_cents, l.postal_code, l.reminder_sent_at, l.reject_reason, l.paid_at, l.rejected_at, "
     "l.completed_at, l.status_changed_at, l.last_contact_at, l.next_contact_on, "
+    "l.address, l.master_id, l.manager_id, "
     f"{CARD_CENTS_SQL} AS card_cents, "
-    "c.name AS client_name, c.phone AS client_phone, u.name AS master_name "
-    "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id ")
+    "c.name AS client_name, c.phone AS client_phone, u.name AS master_name, mg.name AS manager_name "
+    "FROM leads l JOIN clients c ON c.id = l.client_id LEFT JOIN users u ON u.id = l.master_id "
+    "LEFT JOIN users mg ON mg.id = l.manager_id ")
 CLOSED_DATE = {"paid": "paid_at", "rejected": "rejected_at"}
 
 

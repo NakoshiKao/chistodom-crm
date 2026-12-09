@@ -2,6 +2,7 @@
 {% block title %}{{ t('nav.board') }}{% endblock %}
 {% block page_class %}wide{% endblock %}
 {% block content %}
+{% from "_icons.html" import icon %}
 {% macro signal_label(s) -%}
   {%- if s.kind == 'waiting' -%}
     {{ t('sig.waiting_h', n=s.hours) if s.hours < 48 else t('sig.waiting_d', n=s.days) }}
@@ -85,10 +86,11 @@
           <a href="{{ url_for('leads.detail', lead_id=c.id) }}" class="kcard-title">{{ c.client_name }}</a>
           <span class="muted small">#{{ c.id }}</span>
         </div>
-        <div class="kcard-line">{{ summary.get(c.id, '—') }}</div>
+        {% set svc = summary.get(c.id, '—') %}
+        <div class="kcard-line kcard-services" title="{{ svc }}">{{ svc }}</div>
         <div class="kcard-meta">
           <span class="tag">{{ t('source.' + c.source) }}</span>
-          {% if c.postal_code %}<span class="muted">{{ c.postal_code }}</span>{% endif %}
+          {% if c.postal_code %}<span class="muted">{{ t('card.plz', plz=c.postal_code) }}</span>{% endif %}
           {% if c.paid_cents is not none and st in ('done', 'paid') %}
             <span class="money">{{ eur(c.paid_cents) }}</span>
           {% elif c.total_cents %}
@@ -96,11 +98,29 @@
           {% endif %}
         </div>
         {% if c.scheduled_at and st in ('scheduled', 'done', 'paid') %}
-          <div class="kcard-line when">{{ dt(c.scheduled_at, '%d.%m. %H:%M') }} · {{ c.master_name or '—' }}</div>
+          <div class="kcard-line when">{{ card_date(c.scheduled_at) }} · {{ c.master_name or '—' }}</div>
         {% elif st in ('new', 'contacted') %}
-          <div class="kcard-line muted small">{{ dt(c.created_at, '%d.%m. %H:%M') }}</div>
+          {% set rel = ago(c.created_at) %}
+          <div class="kcard-line muted small">{{ card_date(c.created_at) }}{% if rel %} · {{ rel }}{% endif %}</div>
         {% elif st == 'rejected' and c.reject_reason %}
           <div class="kcard-line muted small">{{ reject_label(c.reject_reason) }}</div>
+        {% endif %}
+        {% set people = avatar(c.manager_id, c.manager_name, t('field.manager')) ~ (avatar(c.master_id, c.master_name, t('field.master')) if c.master_id and c.master_id != c.manager_id else '') %}
+        {% if people or st not in ('paid', 'rejected') %}
+        <div class="kcard-foot">
+          <span class="kcard-people">{{ people }}</span>
+          {% if st not in ('paid', 'rejected') %}
+          <span class="kcard-actions">
+            {% if c.client_phone %}
+              <a class="icon-link" href="tel:{{ c.client_phone }}" title="{{ t('card.call') }}" aria-label="{{ t('card.call') }}: {{ c.client_name }}">{{ icon('phone') }}</a>
+              {% set wa = wa_url(c.client_phone) %}
+              {% if wa %}<a class="icon-link wa" href="{{ wa }}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp: {{ c.client_name }}">{{ icon('chat') }}</a>{% endif %}
+            {% endif %}
+            {% set map = maps_url(c) %}
+            {% if map %}<a class="icon-link" href="{{ map }}" target="_blank" rel="noopener" title="{{ t('card.map') }}" aria-label="{{ t('card.map') }}: {{ c.address or c.postal_code }}">{{ icon('map') }}</a>{% endif %}
+          </span>
+          {% endif %}
+        </div>
         {% endif %}
         {% if s %}
           <div class="kcard-sig">

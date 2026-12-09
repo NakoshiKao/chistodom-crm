@@ -56,6 +56,20 @@ def save_client(conn, data: dict, client_id: int | None = None, user_id: int | N
     return cur.lastrowid
 
 
+def due_for_repeat(conn, cutoff_utc: str, limit: int = 200):
+    """«Пора напомнить»: клиенты, чей последний оплаченный заказ был раньше cutoff,
+    и после него новых заявок не было. Свежие по сроку — сверху."""
+    return conn.execute(
+        "SELECT c.id, c.name, c.phone, c.postal_code, l.id AS lead_id, l.paid_at, l.paid_cents, l.address, "
+        "l.postal_code AS lead_postal_code "
+        "FROM clients c JOIN leads l ON l.client_id = c.id "
+        "WHERE c.anonymized_at IS NULL AND l.status = 'paid' AND l.paid_at < ? "
+        "AND l.id = (SELECT l2.id FROM leads l2 WHERE l2.client_id = c.id AND l2.status = 'paid' "
+        "            ORDER BY l2.paid_at DESC, l2.id DESC LIMIT 1) "
+        "AND NOT EXISTS (SELECT 1 FROM leads l3 WHERE l3.client_id = c.id AND l3.created_at > l.paid_at) "
+        "ORDER BY l.paid_at DESC LIMIT ?", (cutoff_utc, limit)).fetchall()
+
+
 def anonymize(conn, client_id: int, upload_dir) -> None:
     """Стираем всё, что указывает на человека. Суммы и статусы заявок остаются для отчётов."""
     with transaction(conn, immediate=True):

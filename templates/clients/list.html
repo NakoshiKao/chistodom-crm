@@ -4,7 +4,10 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ t('nav.clients') }} <span class="muted">({{ total }})</span></h1>
-  <div class="actions"><a class="btn primary" href="{{ url_for('clients.new') }}">+ {{ t('client.new') }}</a></div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('clients.repeat') }}">{{ t('repeat.title') }}{% if repeat_count %} <span class="badge st-scheduled">{{ repeat_count }}</span>{% endif %}</a>
+    <a class="btn primary" href="{{ url_for('clients.new') }}">+ {{ t('client.new') }}</a>
+  </div>
 </div>
 <form method="get" class="filters card">
   <label class="field grow">{{ t('common.search') }}

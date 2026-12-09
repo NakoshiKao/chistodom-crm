@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ t('repeat.title') }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('clients.index') }}">← {{ t('nav.clients') }}</a>
+<div class="page-head">
+  <h1>{{ t('repeat.title') }} <span class="muted">({{ rows|length }})</span></h1>
+</div>
+<p class="muted small">{{ t('repeat.hint', n=months) }}</p>
+
+{% if rows %}
+<ul class="list card">
+  {% for r in rows %}
+  <li class="repeat-row">
+    <div class="repeat-main">
+      <a class="client-name" href="{{ url_for('clients.detail', client_id=r.id) }}">{{ r.name }}</a>
+      <span class="muted small">{{ t('repeat.paid_on', date=card_date(r.paid_at, with_time=False)) }} · {{ ago(r.paid_at) }} · {{ eur(r.paid_cents) }}</span>
+      <span class="small">{{ summary.get(r.lead_id, '—') }}</span>
+      {% if r.postal_code or r.lead_postal_code %}<span class="muted small">{{ t('card.plz', plz=r.postal_code or r.lead_postal_code) }}</span>{% endif %}
+    </div>
+    <div class="repeat-actions">
+      {% if r.phone %}
+        <a class="icon-link" href="tel:{{ r.phone }}" title="{{ t('card.call') }}" aria-label="{{ t('card.call') }}: {{ r.name }}">{{ icon('phone') }}</a>
+        {% set wa = wa_url(r.phone) %}
+        {% if wa %}<a class="icon-link wa" href="{{ wa }}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp: {{ r.name }}">{{ icon('chat') }}</a>{% endif %}
+      {% endif %}
+      <a class="btn small" href="{{ url_for('leads.new', client_id=r.id) }}">+ {{ t('leads.new') }}</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card empty-state">{{ t('repeat.empty') }}</div>
+{% endif %}
+{% endblock %}

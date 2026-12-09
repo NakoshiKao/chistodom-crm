@@ -31,6 +31,7 @@
       <label class="field">{{ t('settings.sig_new_alert') }}<input type="number" name="sig_new_alert_hours" min="2" max="240" value="{{ s.sig_new_alert_hours }}"></label>
       <label class="field">{{ t('settings.sig_followup') }}<input type="number" name="sig_followup_days" min="1" max="30" value="{{ s.sig_followup_days }}"></label>
       <label class="field">{{ t('settings.sig_payment') }}<input type="number" name="sig_payment_days" min="1" max="60" value="{{ s.sig_payment_days }}"></label>
+      <label class="field">{{ t('settings.repeat_months') }}<input type="number" name="repeat_after_months" min="1" max="36" value="{{ s.repeat_after_months }}"></label>
     </div>
     <label class="field">{{ t('settings.group_lang') }}
       <select name="tg_group_lang">{% for l in LANGS %}<option value="{{ l }}" {{ 'selected' if l == s.tg_group_lang }}>{{ l|upper }}</option>{% endfor %}</select>

@@ -24,6 +24,7 @@ SIGNAL_LIMITS = {
     "sig_new_alert_hours": (2, 240),
     "sig_followup_days": (1, 30),
     "sig_payment_days": (1, 60),
+    "repeat_after_months": (1, 36),
 }
 
 

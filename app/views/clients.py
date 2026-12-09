@@ -1,4 +1,6 @@
 """Клиенты: список с поиском, карточка со всеми заявками, обезличивание (DSGVO)."""
+from datetime import timedelta
+
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
 
 from app.auth import STAFF, flash_t, require
@@ -37,7 +39,28 @@ def index():
         f"(SELECT MAX(created_at) FROM leads l WHERE l.client_id = c.id) AS last_lead "
         f"FROM clients c WHERE {sql_where} ORDER BY c.name_search LIMIT ? OFFSET ?",
         (*params, size, (page - 1) * size)).fetchall()
-    return render_template("clients/list.html", rows=rows, q=q, total=total, page=page, pages=pages)
+    repeat_count = len(C.due_for_repeat(db, _repeat_cutoff(db), limit=1000))
+    return render_template("clients/list.html", rows=rows, q=q, total=total, page=page, pages=pages,
+                           repeat_count=repeat_count)
+
+
+def _repeat_cutoff(db) -> str:
+    from app import settings_store as S
+    from app.domain.people import minus_months
+    from app.timeutil import day_start_utc, to_db, today_local
+    months = S.get_int(db, "repeat_after_months")
+    return to_db(day_start_utc(minus_months(today_local(), months) + timedelta(days=1)))
+
+
+@bp.route("/clients/repeat")
+@require(*STAFF)
+def repeat():
+    """Пора напомнить: прошёл год (по умолчанию) после оплаты — предложить повторную чистку."""
+    from app import settings_store as S
+    db = get_db()
+    rows = C.due_for_repeat(db, _repeat_cutoff(db))
+    return render_template("clients/repeat.html", rows=rows, months=S.get_int(db, "repeat_after_months"),
+                           summary=L.services_summary(db, [r["lead_id"] for r in rows]))
 
 
 @bp.route("/clients/new", methods=["GET", "POST"])

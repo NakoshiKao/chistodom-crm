@@ -207,6 +207,12 @@
     var el = e.target.closest && e.target.closest(".kcard");
     if (!el || el.classList.contains("busy") || e.button !== 0) return;
     if (e.target.closest(".kcard-move, a, button, select, input, label")) return;
+    // обрезанный список услуг раскрывается нажатием (второе нажатие сворачивает)
+    var svc = e.target.closest(".kcard-services");
+    if (svc && (svc.classList.contains("expanded") || svc.scrollHeight > svc.clientHeight + 1)) {
+      svc.classList.toggle("expanded");
+      return;
+    }
     var sel = window.getSelection && window.getSelection();
     if (sel && String(sel).length > 0 && el.contains(sel.anchorNode)) return;
     var link = el.querySelector(".kcard-title");

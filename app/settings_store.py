@@ -12,6 +12,7 @@ DEFAULTS = {
     "sig_new_alert_hours": "24",    # Neu: красная
     "sig_followup_days": "2",       # Kontaktiert: «Nachfassen» без контакта больше N дней
     "sig_payment_days": "3",        # Erledigt: «Zahlung offen» больше N дней
+    "repeat_after_months": "12",    # «Пора напомнить»: месяцев после оплаты
     "tg_group_chat_id": "",
     "tg_group_title": "",
     "tg_group_lang": "de",

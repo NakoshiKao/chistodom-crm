@@ -126,6 +126,45 @@ def _register_template_helpers(app):
         from app.logic import audit
         return t(audit.LABELS.get(field, field))
 
+    def avatar(user_id, name, label=""):
+        """Кружок с инициалами; цвет закреплён за сотрудником."""
+        from markupsafe import Markup, escape
+
+        from app.domain import people
+        if not user_id:
+            return ""
+        title = f"{label}: {name}" if label else (name or "")
+        return Markup('<span class="avatar av-{}" title="{}" aria-label="{}">{}</span>').format(
+            people.avatar_color(user_id), escape(title), escape(title), people.initials(name))
+
+    def card_date(value, with_time=True):
+        """Дата на карточке: в этом году без года, в прошлые годы — с годом."""
+        from app.timeutil import today_local
+        loc = local(value)
+        if not loc:
+            return ""
+        if loc.year != today_local().year:
+            return loc.strftime("%d.%m.%Y")
+        return loc.strftime("%d.%m. %H:%M" if with_time else "%d.%m.")
+
+    def ago(value):
+        """«vor 3 Wochen» для дат старше двух недель, иначе пусто."""
+        from app.domain import people
+        from app.timeutil import from_db, now_utc
+        rel = people.relative(from_db(value) if isinstance(value, str) else value, now_utc())
+        if rel is None:
+            return ""
+        unit, n = rel
+        return t(f"rel.{unit}" + ("_one" if n == 1 else ""), n=n)
+
+    def wa_url(phone_value):
+        from app.domain import people
+        return people.wa_url(phone_value)
+
+    def maps_url(lead):
+        from app.domain import maps
+        return maps.maps_url(lead)
+
     def wish_times():
         from app import settings_store as S
         from app.db import get_db
@@ -135,6 +174,7 @@ def _register_template_helpers(app):
 
     app.jinja_env.globals.update(
         wish_text=wish_text, wish_times=wish_times, audit_value=audit_value, audit_label=audit_label,
+        avatar=avatar, card_date=card_date, ago=ago, wa_url=wa_url, maps_url=maps_url,
         t=t, reject_label=reject_label, dt=dt, eur=eur, qty=qty, phone=phones.pretty, js_texts=js_texts,
         cents_input=money.cents_to_input, line_total=money.line_total, LANGS=LANGS,
     )
